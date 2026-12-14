@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-- ...
+#### Added
+
+- Garment tags: assign any number of custom tags per garment
+- Tag filtering with match-any (OR) and match-all (AND) modes
+- Reusable sub-outfits: nest outfits inside outfits; nested garments expand in detail, list, share, and calendar views
+- Migration `20261214000000` adds the `tag` and `garment_tags` tables and the `outfit.subset_ids` column
 
 ## 0.6.0 2026-10-5
 

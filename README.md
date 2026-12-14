@@ -10,7 +10,7 @@ The easiest to deploy and host free, open-source, self-hosted wardrobe organizer
 [![Docker Pulls](https://img.shields.io/docker/pulls/lazztech/libre-closet?logo=docker&logoColor=959da5&labelColor=333a41&label=Docker%20Pulls)](https://hub.docker.com/r/lazztech/libre-closet)
 [![Join the Discussion](https://img.shields.io/badge/Community-Join%20the%20Discussion-2EA44F?logo=github&logoColor=white&labelColor=1F2937)](https://github.com/Lazztech/Libre-Closet/discussions)
 
-Crafted and engineered with care and intention by [Lazztech LLC](https://lazz.tech/about) 🖤
+Crafted and engineered with care and intention by [Lazztech LLC](https://lazz.tech/about) ðŸ–¤
 
 ---
 
@@ -71,9 +71,11 @@ Note, these screenshots are taken of the web application viewed as an installed 
 
 ## Features
 
-- **Garment catalog** - name, category, brand, size, colors, notes, photo
+- **Garment catalog** - name, category, brand, size, colors, tags, notes, photo
+- **Garment tags** - add any number of custom tags per garment, with a tag filter that can match **any** tag (OR) or **all** tags (AND)
 - **Customizable categories** - custom category support with filtering and input suggestion as you type
 - **Outfit builder** - combine garments into saved looks with the Clueless inspired outfit builder
+- **Reusable sub-outfits** - nest other outfits inside an outfit as reusable parts; nested garments are expanded everywhere an outfit is shown (detail, list, share page, calendar)
 - **Outfit Scheduling** - schedule out multiple outfits for given days through the week and get a view of what you've worn
 - **Weather Forecasting** - see weather forecasts while scheduling outfits for your important upcoming days
 - **Image Background Removal** - Images automatically have their backgrounds removed and optimized WebP upon upload
@@ -92,9 +94,9 @@ We've [refactored the server](https://github.com/Lazztech/Libre-Closet/pull/79) 
 | Metric       | Before       | After        | Change      |
 | ------------ | ------------ | ------------ | ----------- |
 | Requests/sec | 1,188.10     | 2,091.64     | **+76.05%** |
-| Latency avg  | 7.90 ms      | 4.24 ms      | **–46.33%** |
-| Latency p50  | 7.00 ms      | 4.00 ms      | **–42.86%** |
-| Latency p99  | 18.00 ms     | 11.00 ms     | **–38.89%** |
+| Latency avg  | 7.90 ms      | 4.24 ms      | **â€“46.33%** |
+| Latency p50  | 7.00 ms      | 4.00 ms      | **â€“42.86%** |
+| Latency p99  | 18.00 ms     | 11.00 ms     | **â€“38.89%** |
 | Throughput   | 26.39 MB/sec | 44.30 MB/sec | **+67.87%** |
 
 ---
@@ -142,6 +144,74 @@ cp .env .env.local     # override defaults locally (gitignored)
 npm install
 npm run start:prod
 ```
+
+### Upgrading from an older version (existing SQLite/PostgreSQL data)
+
+Upgrading keeps your existing garments and outfits. This release only **adds** schema:
+
+- `tag` table (garment tags)
+- `garment_tags` join table (garment to tag, many-to-many)
+- `outfit.subset_ids` column (nested sub-outfits)
+
+No existing columns are renamed or dropped, so older data remains compatible.
+
+The app does **not** run migrations automatically on startup. Apply them explicitly with the MikroORM CLI before starting the new version.
+
+1. **Back up first.** Stop the old app, then back up the database **and** the data directory (photos are referenced by file name).
+
+   ```bash
+   # SQLite default location
+   cp data/sqlite3.db data/sqlite3.db.bak-$(date +%F)
+   cp data/sqlite3.db-wal data/sqlite3.db-wal.bak-$(date +%F) 2>/dev/null || true
+   cp data/sqlite3.db-shm data/sqlite3.db-shm.bak-$(date +%F) 2>/dev/null || true
+   ```
+
+2. **Point the new version at the existing database.** By default it lives at `DATA_PATH/sqlite3.db` (i.e. `./data/sqlite3.db`), or set `DATABASE_SCHEMA` to its path.
+
+   ```bash
+   mkdir -p data
+   cp /path/to/old/sqlite3.db data/sqlite3.db
+   ```
+
+3. **Verify the migration state.** Open the database with `sqlite3` and check:
+
+   ```sql
+   SELECT name FROM sqlite_master WHERE type='table' AND name='mikro_orm_migrations';
+   SELECT * FROM mikro_orm_migrations ORDER BY id;
+   ```
+
+   - If the table exists and the latest entry is the last migration shipped in the version you came from, you only need to apply the new one.
+   - If the table does **not** exist, do not run `migration:up` blindly - all migrations would replay against existing tables. Baseline the already-applied migrations first (or restore from backup and follow the release notes for your exact starting version).
+
+4. **Apply the migrations.**
+
+   ```bash
+   # Node 22 installed
+   export DATABASE_TYPE=sqlite
+   export DATA_PATH=./data
+   npx mikro-orm migration:up --config mikro-orm.sqlite.cli-config.ts
+   ```
+
+   With Docker, build the image from this source so it contains the new migrations, then run the CLI once inside the container:
+
+   ```bash
+   docker build --no-cache -f docker/Dockerfile . -t libre-closet:local
+   docker run --rm -v "$PWD/data:/app/data" -w /app libre-closet:local \
+     npx mikro-orm migration:up --config mikro-orm.sqlite.cli-config.ts
+   ```
+
+   For PostgreSQL, use `mikro-orm.postgres.cli-config.ts` and the `DATABASE_*` environment variables. There is no automatic SQLite to PostgreSQL data migration; export/import separately if you switch engines.
+
+5. **Start the new version and verify.** Your garments and outfits should appear as before. Then confirm the new schema:
+
+   ```sql
+   SELECT name FROM sqlite_master WHERE type='table' AND name IN ('tag','garment_tags');
+   PRAGMA table_info('outfit');  -- includes subset_ids
+   ```
+
+   Finally, exercise the new features: add tags to a garment, filter the wardrobe by tag (any/all), and build an outfit that includes another outfit as a sub-outfit.
+
+> Always test the upgrade against a copy of the database before migrating the production volume.
 
 ---
 
@@ -226,6 +296,10 @@ npx mikro-orm migration:create --config mikro-orm.sqlite.cli-config.ts
 
 # PostgreSQL
 npx mikro-orm migration:create --config mikro-orm.postgres.cli-config.ts
+
+# Apply pending migrations (run before starting a new version)
+npx mikro-orm migration:up --config mikro-orm.sqlite.cli-config.ts
+npx mikro-orm migration:up --config mikro-orm.postgres.cli-config.ts
 ```
 
 ### Docker build
