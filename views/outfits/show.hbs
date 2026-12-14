@@ -23,7 +23,18 @@
 
   {{#if outfit.notes}}
   <p class="text-base-content/60 text-sm mb-6 px-1">{{outfit.notes}}</p>
-  {{/if}} {{!-- Garments grid --}}
+  {{/if}}
+
+  {{#if subsets.length}}
+  <h2 class="font-semibold mb-3">{{t 'lang.SUBSETS'}}</h2>
+  <div class="flex flex-wrap gap-2 mb-6">
+    {{#each subsets}}
+    <a href="/outfits/{{this.id}}" class="badge badge-outline badge-lg">{{this.name}}</a>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{!-- Garments grid --}}
   <h2 class="font-semibold mb-3">{{t 'lang.GARMENTS_IN_OUTFIT'}}</h2>
   {{#if garments.length}}
   <div class="flex flex-wrap gap-3 mb-8">

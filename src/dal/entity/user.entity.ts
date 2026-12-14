@@ -14,6 +14,7 @@ import { Garment } from './garment.entity';
 import { Outfit } from './outfit.entity';
 import { PasswordReset } from './passwordReset.entity';
 import { ShareableId } from './shareableId.entity';
+import { Tag } from './tag.entity';
 import { UserDevice } from './userDevice.entity';
 
 @Entity()
@@ -54,4 +55,7 @@ export class User extends ShareableId {
 
   @OneToMany(() => Outfit, (outfit) => outfit.owner)
   public outfits = new Collection<Outfit>(this);
+
+  @OneToMany(() => Tag, (tag) => tag.owner)
+  public tags = new Collection<Tag>(this);
 }

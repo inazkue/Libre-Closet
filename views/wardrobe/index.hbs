@@ -71,29 +71,34 @@
     </button>
 
     {{#if search.category}}
-    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&color={{search.color}}&size={{search.size}}{{#if search.archived}}&archived={{search.archived}}{{/if}}{{#if selectedTagsCsv}}&tags={{selectedTagsCsv}}&tagMode={{tagMode}}{{/if}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-primary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{search.category}} &times;
     </a>
     {{/if}}
     {{#if search.color}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&size={{search.size}}{{#if search.archived}}&archived={{search.archived}}{{/if}}{{#if selectedTagsCsv}}&tags={{selectedTagsCsv}}&tagMode={{tagMode}}{{/if}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-secondary badge-sm gap-1 cursor-pointer capitalize no-underline">
       {{search.color}} &times;
     </a>
     {{/if}}
     {{#if search.size}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}{{#if search.archived}}&archived={{search.archived}}{{/if}}{{#if selectedTagsCsv}}&tags={{selectedTagsCsv}}&tagMode={{tagMode}}{{/if}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-accent badge-sm gap-1 cursor-pointer no-underline">
       {{search.size}} &times;
     </a>
     {{/if}}
     {{#if search.archived}}
-    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
+    <a href="/wardrobe?keyword={{search.keyword}}&category={{search.category}}&color={{search.color}}&size={{search.size}}{{#if selectedTagsCsv}}&tags={{selectedTagsCsv}}&tagMode={{tagMode}}{{/if}}{{#if viewOwner}}&ownerId={{viewOwner}}{{/if}}"
       class="badge badge-warning badge-sm gap-1 cursor-pointer no-underline">
       {{t 'lang.ARCHIVED'}} &times;
     </a>
     {{/if}}
+    {{#each tagChips}}
+    <a href="{{this.removeHref}}" class="badge badge-info badge-sm gap-1 cursor-pointer no-underline">
+      #{{this.tag}} &times;
+    </a>
+    {{/each}}
   </div>
 
   {{!-- Search input row --}}
@@ -102,6 +107,8 @@
     <input type="hidden" name="color" id="active-color" value="{{search.color}}">
     <input type="hidden" name="size" id="active-size" value="{{search.size}}">
     <input type="hidden" name="archived" id="active-archived" value="{{search.archived}}">
+    <input type="hidden" name="tags" id="active-tags" value="{{selectedTagsCsv}}">
+    <input type="hidden" name="tagMode" id="active-tag-mode" value="{{tagMode}}">
     {{#if viewOwner}}<input type="hidden" name="ownerId" value="{{viewOwner}}">{{/if}}
     <input
       type="text"
@@ -163,6 +170,28 @@
     </div>
     {{/if}}
 
+    {{!-- Tags --}}
+    {{#if availableTags.length}}
+    <div class="mb-5">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide">{{t 'lang.TAGS'}}</h4>
+        <select id="modal-tag-mode" class="select select-bordered select-xs">
+          <option value="or" {{#ifEquals tagMode 'or'}}selected{{/ifEquals}}>{{t 'lang.TAG_MODE_OR'}}</option>
+          <option value="and" {{#ifEquals tagMode 'and'}}selected{{/ifEquals}}>{{t 'lang.TAG_MODE_AND'}}</option>
+        </select>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        {{#each availableTags}}
+        <label class="cursor-pointer">
+          <input type="checkbox" name="modal-tag" value="{{this}}" class="hidden peer"
+            {{#ifInArray this ../selectedTags}}checked{{/ifInArray}}>
+          <span class="badge badge-outline peer-checked:badge-info select-none">{{this}}</span>
+        </label>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+
     {{!-- Archived --}}
     <div class="mb-5">
       <h4 class="font-medium text-sm text-base-content/60 uppercase tracking-wide mb-2">{{t 'lang.ARCHIVED'}}</h4>
@@ -186,12 +215,18 @@
           for el in <input[name='modal-size']/>
             set el.checked to false
           end
+          for el in <input[name='modal-tag']/>
+            set el.checked to false
+          end
           for el in <input[name='modal-archived']/>
             set el.checked to false
           end
+          if #modal-tag-mode exists then set #modal-tag-mode.value to 'or' end
           set #active-category.value to ''
           set #active-color.value to ''
           set #active-size.value to ''
+          set #active-tags.value to ''
+          set #active-tag-mode.value to 'or'
           set #active-archived.value to ''
           call #filter-modal.close()
           call #search-form.submit()">
@@ -209,12 +244,22 @@
           set size to ''
           get the first <input[name='modal-size']:checked/>
           if it then set size to it.value end
+          set tags to ''
+          set :parts to []
+          for el in <input[name='modal-tag']:checked/>
+            append el.value to :parts
+          end
+          set tags to :parts.join(',')
+          set tagMode to 'or'
+          if #modal-tag-mode exists then set tagMode to #modal-tag-mode.value end
           set archived to ''
           get the first <input[name='modal-archived']:checked/>
           if it then set archived to 'true' end
           set #active-category.value to category
           set #active-color.value to color
           set #active-size.value to size
+          set #active-tags.value to tags
+          set #active-tag-mode.value to tagMode
           set #active-archived.value to archived
           call #filter-modal.close()
           call #search-form.submit()">

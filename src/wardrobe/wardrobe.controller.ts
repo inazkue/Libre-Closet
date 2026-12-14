@@ -40,6 +40,19 @@ export class WardrobeController {
     return (req['user'] as Payload | undefined)?.userId;
   }
 
+  private parseQueryTags(input?: string | string[]): string[] {
+    const raw = Array.isArray(input) ? input : input?.split(',') ?? [];
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const value of raw) {
+      const normalized = String(value).trim().toLowerCase();
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      result.push(normalized);
+    }
+    return result;
+  }
+
   @Get()
   @Render('wardrobe/index')
   async index(
@@ -78,8 +91,15 @@ export class WardrobeController {
       }
     }
 
+    const selectedTags = this.parseQueryTags(query.tags);
+    const normalizedQuery: SearchGarmentDto = {
+      ...query,
+      tags: selectedTags,
+      tagMode: query.tagMode === 'and' ? 'and' : 'or',
+    };
+
     const [garments, filters] = await Promise.all([
-      this.garmentService.findAll(userId, query, viewOwner),
+      this.garmentService.findAll(userId, normalizedQuery, viewOwner),
       this.garmentService.findAvailableFilters(viewOwner ?? userId),
     ]);
     const availableCategories = filters.categories.map((value) => ({
@@ -91,7 +111,25 @@ export class WardrobeController {
       availableCategories,
       colors: Object.values(GarmentColor),
       availableSizes: filters.sizes,
-      search: query,
+      availableTags: filters.tags,
+      search: { ...normalizedQuery, tags: selectedTags },
+      selectedTags,
+      selectedTagsCsv: selectedTags.join(','),
+      tagMode: normalizedQuery.tagMode,
+      tagChips: selectedTags.map((tag) => {
+        const remaining = selectedTags.filter((t) => t !== tag);
+        const params = new URLSearchParams();
+        if (normalizedQuery.keyword) params.set('keyword', normalizedQuery.keyword);
+        if (normalizedQuery.category) params.set('category', normalizedQuery.category);
+        if (normalizedQuery.color) params.set('color', String(normalizedQuery.color));
+        if (normalizedQuery.size) params.set('size', normalizedQuery.size);
+        if (normalizedQuery.archived) params.set('archived', normalizedQuery.archived);
+        if (remaining.length) params.set('tags', remaining.join(','));
+        if (normalizedQuery.tagMode) params.set('tagMode', normalizedQuery.tagMode);
+        if (viewOwner) params.set('ownerId', String(viewOwner));
+        const qs = params.toString();
+        return { tag, removeHref: qs ? `/wardrobe?${qs}` : '/wardrobe' };
+      }),
       sharedWardrobes,
       viewOwner: viewOwner ?? null,
       canEdit,
@@ -126,6 +164,8 @@ export class WardrobeController {
       categories,
       colors: Object.values(GarmentColor),
       garment: null,
+      availableTags: filters.tags,
+      selectedTags: [],
       viewOwner,
     };
   }
@@ -142,6 +182,7 @@ export class WardrobeController {
       notes?: string;
       washingDetails?: string;
       dateAquired?: string;
+      tags?: string | string[];
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -173,6 +214,7 @@ export class WardrobeController {
         notes: body.notes,
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
+        tags: body.tags,
       },
       viewOwner ?? userId,
     );
@@ -219,6 +261,7 @@ export class WardrobeController {
         garment.category,
         i18n,
       ),
+      garmentTags: garment.tags.getItems().map((tag) => tag.name),
       canEdit,
       canDelete,
       canClone,
@@ -266,11 +309,18 @@ export class WardrobeController {
       (c) => !colorEnumValues.includes(c),
     );
 
+    const selectedTags = garment.tags.getItems().map((tag) => tag.name);
+    const availableTags = [
+      ...new Set([...filters.tags, ...selectedTags]),
+    ].sort();
+
     return {
       garment,
       categories,
       colors: colorEnumValues,
       customColors,
+      availableTags,
+      selectedTags,
       viewOwner: viewOwner ?? null,
     };
   }
@@ -297,12 +347,19 @@ export class WardrobeController {
       value,
       label: this.garmentService.resolveCategoryLabel(value, i18n),
     }));
+    const selectedTags = garment.tags.getItems().map((tag) => tag.name);
+    const availableTags = [
+      ...new Set([...filters.tags, ...selectedTags]),
+    ].sort();
+
     return {
       garment,
       isClone: true,
       cloneName: garment.name ? `${garment.name} (cloned)` : undefined,
       categories,
       colors: Object.values(GarmentColor),
+      availableTags,
+      selectedTags,
       viewOwner: viewOwner ?? null,
     };
   }
@@ -318,6 +375,7 @@ export class WardrobeController {
       color?: GarmentColor;
       size?: string;
       notes?: string;
+      tags?: string | string[];
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -336,6 +394,7 @@ export class WardrobeController {
         color: Array.isArray(body.color) ? body.color.join(',') : body.color,
         size: body.size,
         notes: body.notes,
+        tags: body.tags,
       },
       userId,
     );
@@ -355,6 +414,7 @@ export class WardrobeController {
       notes?: string;
       washingDetails?: string;
       dateAquired?: string;
+      tags?: string | string[];
     },
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
@@ -379,6 +439,7 @@ export class WardrobeController {
         notes: body.notes,
         washingDetails: body.washingDetails,
         dateAquired: body.dateAquired,
+        tags: body.tags,
       },
       viewOwner ?? userId,
       userId,

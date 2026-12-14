@@ -63,6 +63,38 @@ export class CalendarService {
     private readonly weatherService: WeatherService,
   ) {}
 
+  private async buildExpandedGarmentPhotoMap(
+    userId?: number,
+  ): Promise<Map<number, string[]>> {
+    const ownerWhere = userId != null ? { owner: { id: userId } } : { owner: null };
+    const outfits = await this.outfitRepository.find(ownerWhere, {
+      populate: ['garments', 'garments.photo'],
+    });
+    const byId = new Map(outfits.map((o) => [o.id, o]));
+    const result = new Map<number, string[]>();
+
+    const expand = (id: number, visited: Set<number>, out: string[], seen: Set<number>) => {
+      if (visited.has(id)) return;
+      visited.add(id);
+      const outfit = byId.get(id);
+      if (!outfit) return;
+      for (const garment of outfit.garments.getItems()) {
+        const fileName = garment.photo?.fileName;
+        if (!fileName || seen.has(fileName)) continue;
+        seen.add(fileName);
+        out.push(fileName);
+      }
+      for (const subsetId of outfit.subsetIds ?? []) expand(subsetId, visited, out, seen);
+    };
+
+    for (const outfit of outfits) {
+      const photos: string[] = [];
+      expand(outfit.id, new Set<number>(), photos, new Set<number>());
+      result.set(outfit.id, photos);
+    }
+    return result;
+  }
+
   /**
    * Returns a WeekSchedule for the 7-day window starting on the Sunday
    * that contains `anchorDate`.  Populates outfit + garment thumbnails and
@@ -171,18 +203,20 @@ export class CalendarService {
     temperatureUnit: TemperatureUnit = 'celsius',
   ) {
     const anchor = this.parseWeekParam(weekParam);
-    const [weekSchedule, outfits, weatherForecast] = await Promise.all([
-      this.findWeek(anchor, userId),
-      this.findOutfitsForUser(userId),
-      lat != null && lon != null
-        ? this.weatherService
-            .getForecast(lat, lon, temperatureUnit)
-            .catch((err) => {
-              this.logger.warn('Weather forecast unavailable', err);
-              return null;
-            })
-        : Promise.resolve(null),
-    ]);
+    const [weekSchedule, outfits, weatherForecast, expandedPhotos] =
+      await Promise.all([
+        this.findWeek(anchor, userId),
+        this.findOutfitsForUser(userId),
+        lat != null && lon != null
+          ? this.weatherService
+              .getForecast(lat, lon, temperatureUnit)
+              .catch((err) => {
+                this.logger.warn('Weather forecast unavailable', err);
+                return null;
+              })
+          : Promise.resolve(null),
+        this.buildExpandedGarmentPhotoMap(userId),
+      ]);
     const weekBounds = this.findWeekBounds(weekSchedule);
 
     const miniMonthCal = this.getMiniMonthCal(
@@ -209,6 +243,7 @@ export class CalendarService {
       temperatureUnit,
       lat,
       lon,
+      expandedPhotos,
     );
 
     return {
@@ -394,6 +429,7 @@ export class CalendarService {
     temperatureUnit: TemperatureUnit,
     lat?: number,
     lon?: number,
+    expandedPhotos?: Map<number, string[]>,
   ) {
     const CHIP_HUES = [220, 240, 260];
     const forecastByDate = new Map(
@@ -424,10 +460,12 @@ export class CalendarService {
           : null,
         entries: day.entries.map((entry, entryIndex) => {
           const outfit = entry.outfit.unwrap();
-          const garmentPhotos = outfit.garments
-            .getItems()
-            .map((g) => g.photo?.fileName ?? null)
-            .filter((f): f is string => f !== null);
+          const garmentPhotos =
+            expandedPhotos?.get(outfit.id) ??
+            outfit.garments
+              .getItems()
+              .map((g) => g.photo?.fileName ?? null)
+              .filter((f): f is string => f !== null);
           return {
             id: entry.id,
             wornAt: entry.wornAt ?? null,

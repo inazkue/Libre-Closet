@@ -58,6 +58,9 @@
         {{#if this.notes}}
         <p class="text-xs text-base-content/60 line-clamp-2">{{this.notes}}</p>
         {{/if}}
+        {{#if this.subsetCount}}
+        <p class="text-xs text-base-content/50">{{t 'lang.SUBSETS'}}: {{this.subsetCount}}</p>
+        {{/if}}
         <a href="/outfits/{{this.id}}" class="flex flex-wrap gap-1 mt-1">
           {{#each this.garments}} {{#if this.photo}}
           <img

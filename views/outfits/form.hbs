@@ -27,7 +27,7 @@
     </h1>
   </div>
 
-  {{#if categoryRows.length}}
+  {{#if hasBuilderContent}}
   <form
     method="POST"
     action="{{#if outfit}}/outfits/{{outfit.id}}{{else}}/outfits{{/if}}"
@@ -71,6 +71,24 @@
         </button>
       </div>
     </div>
+
+    {{#if availableSubsets.length}}
+    <div class="card bg-base-100 shadow-sm">
+      <div class="card-body p-4 gap-3">
+        <h2 class="font-semibold">{{t 'lang.SUBSETS'}}</h2>
+        <p class="text-sm text-base-content/60">{{t 'lang.SUBSETS_HELP'}}</p>
+        <div class="flex flex-col gap-2">
+          {{#each availableSubsets}}
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" name="subsetIds" value="{{this.id}}" class="checkbox checkbox-sm"
+              {{#ifInArray this.id ../selectedSubsetIds}}checked{{/ifInArray}}>
+            <span>{{this.name}}</span>
+          </label>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+    {{/if}}
 
     <div class="form-control">
       <label class="label"

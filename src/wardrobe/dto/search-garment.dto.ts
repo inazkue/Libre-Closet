@@ -7,4 +7,6 @@ export interface SearchGarmentDto {
   brand?: string;
   size?: string;
   archived?: string;
+  tags?: string | string[];
+  tagMode?: 'and' | 'or';
 }

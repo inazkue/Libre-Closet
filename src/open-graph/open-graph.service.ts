@@ -78,9 +78,31 @@ export class OpenGraphService {
         { populate: ['owner', 'garments', 'garments.photo'] },
       );
       const createdBy = await outfit?.owner?.load();
-      const firstPhotoGarment = outfit?.garments
-        .getItems()
-        .find((g) => g.photo);
+      const allOutfits = outfit
+        ? await this.outfitRepository.find(
+            outfit.owner ? { owner: outfit.owner } : { owner: null },
+            { populate: ['garments', 'garments.photo'] },
+          )
+        : [];
+      const byId = new Map(allOutfits.map((o) => [o.id, o]));
+      const visited = new Set<number>();
+      const garments: Garment[] = [];
+      const seen = new Set<number>();
+      const visit = (current: Outfit) => {
+        if (visited.has(current.id)) return;
+        visited.add(current.id);
+        for (const garment of current.garments.getItems()) {
+          if (seen.has(garment.id)) continue;
+          seen.add(garment.id);
+          garments.push(garment);
+        }
+        for (const subsetId of current.subsetIds ?? []) {
+          const subset = byId.get(subsetId);
+          if (subset) visit(subset);
+        }
+      };
+      if (outfit) visit(byId.get(outfit.id) ?? outfit);
+      const firstPhotoGarment = garments.find((g) => g.photo);
       const ogImage = firstPhotoGarment?.photo
         ? this.fileUrlService.getWatermarkedFileUrl(
             firstPhotoGarment.photo.shareableId,
@@ -93,7 +115,7 @@ export class OpenGraphService {
         ogDescription: `From ${createdBy?.email}`,
         ogImage,
         outfit,
-        garments: outfit?.garments.getItems() ?? [],
+        garments,
         createdBy,
       };
     }

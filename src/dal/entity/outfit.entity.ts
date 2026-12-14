@@ -30,6 +30,10 @@ export class Outfit extends ShareableId {
   @Property({ type: 'json', nullable: true })
   public slots?: OutfitSlot[];
 
+  /** IDs of other outfits included as reusable subsets of this one. */
+  @Property({ type: 'json', nullable: true })
+  public subsetIds?: number[];
+
   @ManyToMany(() => Garment, (garment) => garment.outfits, { owner: true })
   public garments = new Collection<Garment>(this);
 

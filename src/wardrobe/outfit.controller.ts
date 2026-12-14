@@ -40,8 +40,9 @@ export class OutfitController {
   @Get()
   @Render('outfits/index')
   async index(@Req() req: FastifyRequest) {
-    const outfits = await this.outfitService.findAll(this.userId(req));
-    return { outfits };
+    const userId = this.userId(req);
+    const outfits = await this.outfitService.findAll(userId);
+    return { outfits: await this.outfitService.buildListItems(outfits, userId) };
   }
 
   @Get('new')
@@ -52,7 +53,11 @@ export class OutfitController {
     @Query('scheduleDate') scheduleDate?: string,
     @Query('returnTo') returnTo?: string,
   ) {
-    const garments = await this.garmentService.findAll(this.userId(req));
+    const userId = this.userId(req);
+    const [garments, availableSubsets] = await Promise.all([
+      this.garmentService.findAll(userId),
+      this.outfitService.findAvailableSubsets(userId),
+    ]);
     const categoryRows = this.outfitService.buildCategoryRows(
       garments,
       [],
@@ -64,6 +69,9 @@ export class OutfitController {
       returnTo: returnTo || '/outfits',
       categoryRows,
       allCategoryRows: categoryRows,
+      availableSubsets: availableSubsets.map((o) => ({ id: o.id, name: o.name })),
+      selectedSubsetIds: [],
+      hasBuilderContent: categoryRows.length > 0 || availableSubsets.length > 0,
     };
   }
 
@@ -76,6 +84,7 @@ export class OutfitController {
       scheduleDate?: string;
       category?: string | string[];
       garmentId?: string | string[];
+      subsetIds?: string | string[];
       returnTo?: string;
       returnToWeek?: string;
     },
@@ -88,7 +97,12 @@ export class OutfitController {
     );
 
     const outfit = await this.outfitService.create(
-      { name: body.name, notes: body.notes, slots },
+      {
+        name: body.name,
+        notes: body.notes,
+        slots,
+        subsetIds: this.outfitService.parseSubsetIdsFromBody(body.subsetIds),
+      },
       this.userId(req),
     );
     if (body.scheduleDate) {
@@ -129,9 +143,13 @@ export class OutfitController {
     @Param('id', ParseIntPipe) id: number,
     @Req() req: FastifyRequest,
   ) {
-    const outfit = await this.outfitService.findOne(id, this.userId(req));
-    const garments = outfit.garments.getItems();
-    return { outfit, garments };
+    const userId = this.userId(req);
+    const outfit = await this.outfitService.findOne(id, userId);
+    const [garments, subsets] = await Promise.all([
+      this.outfitService.getExpandedGarments(outfit, userId),
+      this.outfitService.findSubsets(outfit, userId),
+    ]);
+    return { outfit, garments, subsets };
   }
 
   @Get(':id/edit')
@@ -143,22 +161,28 @@ export class OutfitController {
     @Query('returnTo') returnTo?: string,
     @Query('returnToWeek') returnToWeek?: string,
   ) {
-    const [outfit, garments] = await Promise.all([
-      this.outfitService.findOne(id, this.userId(req)),
-      this.garmentService.findAll(this.userId(req)),
+    const userId = this.userId(req);
+    const [outfit, garments, availableSubsets] = await Promise.all([
+      this.outfitService.findOne(id, userId),
+      this.garmentService.findAll(userId),
+      this.outfitService.findAvailableSubsets(userId, id),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
+    const categoryRows = this.outfitService.buildCategoryRows(
+      garments,
+      selectedGarmentIds,
+      i18n,
+      outfit.slots,
+    );
     return {
       outfit,
       returnTo: returnTo || `/outfits/${id}`,
       returnToWeek: returnToWeek || null,
-      categoryRows: this.outfitService.buildCategoryRows(
-        garments,
-        selectedGarmentIds,
-        i18n,
-        outfit.slots,
-      ),
+      categoryRows,
       allCategoryRows: this.outfitService.buildCategoryRows(garments, [], i18n),
+      availableSubsets: availableSubsets.map((o) => ({ id: o.id, name: o.name })),
+      selectedSubsetIds: outfit.subsetIds ?? [],
+      hasBuilderContent: categoryRows.length > 0 || availableSubsets.length > 0,
     };
   }
 
@@ -172,6 +196,7 @@ export class OutfitController {
       scheduleDate?: string;
       category?: string | string[];
       garmentId?: string | string[];
+      subsetIds?: string | string[];
       returnTo?: string;
       returnToWeek?: string;
     },
@@ -185,7 +210,12 @@ export class OutfitController {
 
     await this.outfitService.update(
       id,
-      { name: body.name, notes: body.notes, slots },
+      {
+        name: body.name,
+        notes: body.notes,
+        slots,
+        subsetIds: this.outfitService.parseSubsetIdsFromBody(body.subsetIds),
+      },
       this.userId(req),
     );
     if (body.scheduleDate) {

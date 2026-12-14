@@ -10,6 +10,7 @@ import {
 import { I18nContext } from 'nestjs-i18n';
 import { Garment } from '../dal/entity/garment.entity';
 import { File } from '../dal/entity/file.entity';
+import { Tag } from '../dal/entity/tag.entity';
 import { User } from '../dal/entity/user.entity';
 import { FileService } from '../file/file-service.abstract';
 import { MultipartFile } from '@fastify/multipart';
@@ -41,6 +42,8 @@ export class GarmentService {
     private readonly garmentRepository: EntityRepository<Garment>,
     @InjectRepository(User)
     private readonly userRepository: EntityRepository<User>,
+    @InjectRepository(Tag)
+    private readonly tagRepository: EntityRepository<Tag>,
     private readonly fileService: FileService,
     private readonly shareService: WardrobeShareService,
   ) {}
@@ -53,12 +56,92 @@ export class GarmentService {
     return value;
   }
 
+  normalizeTagName(value: string): string | undefined {
+    const normalized = value.trim().toLowerCase();
+    return normalized ? normalized : undefined;
+  }
+
+  parseTagNames(input?: string | string[]): string[] {
+    const raw = Array.isArray(input)
+      ? input
+      : (input?.split(',') ?? []);
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const value of raw) {
+      const normalized = this.normalizeTagName(String(value));
+      if (!normalized || seen.has(normalized)) continue;
+      seen.add(normalized);
+      result.push(normalized);
+    }
+    return result;
+  }
+
+  private async resolveTags(
+    names: string[],
+    userId?: number,
+  ): Promise<Tag[]> {
+    if (!names.length) return [];
+    const ownerFilter = userId != null ? { id: userId } : null;
+    const existing = await this.tagRepository.find(
+      userId != null ? { owner: ownerFilter as any } : { owner: null },
+    );
+    const byName = new Map(existing.map((tag) => [tag.name, tag]));
+    const resolved: Tag[] = [];
+    for (const name of names) {
+      const found = byName.get(name);
+      if (found) {
+        resolved.push(found);
+        continue;
+      }
+      const tag = this.tagRepository.create({
+        name,
+        ...(userId != null
+          ? { owner: this.userRepository.getReference(userId) as any }
+          : {}),
+      });
+      this.tagRepository.getEntityManager().persist(tag);
+      byName.set(name, tag);
+      resolved.push(tag);
+    }
+    if (resolved.some((tag) => !tag.id)) {
+      await this.tagRepository.getEntityManager().flush();
+    }
+    return resolved;
+  }
+
+  private async buildTagFilter(
+    dto: SearchGarmentDto,
+    userId?: number,
+  ): Promise<FilterQuery<Garment>> {
+    const names = this.parseTagNames(dto.tags);
+    if (!names.length) return {};
+    const ownerWhere = userId != null ? { owner: { id: userId } } : { owner: null };
+    const tags = await this.tagRepository.find({
+      ...ownerWhere,
+      name: { $in: names },
+    });
+    if (tags.length !== names.length && dto.tagMode === 'and') {
+      // Request requires all tags, but some don't exist for this owner.
+      return { id: -1 };
+    }
+    const ids = tags.map((tag) => tag.id);
+    if (!ids.length) {
+      return { id: -1 };
+    }
+    if (dto.tagMode === 'and') {
+      return { $and: ids.map((id) => ({ tags: { id } })) } as FilterQuery<Garment>;
+    }
+    return { tags: { id: { $in: ids } } } as FilterQuery<Garment>;
+  }
+
   async findAll(
     userId?: number,
     dto: SearchGarmentDto = {},
     viewOwner?: number,
   ): Promise<Garment[]> {
     const normalizedSize = this.normalizeSize(dto.size);
+    const ownerId = viewOwner ?? userId;
+    const tagFilter = await this.buildTagFilter(dto, ownerId ?? undefined);
     const searchConditions: FilterQuery<Garment> = {
       ...(dto.category ? { category: dto.category } : {}),
       ...(dto.color ? { color: dto.color } : {}),
@@ -73,24 +156,25 @@ export class GarmentService {
             ],
           }
         : {}),
+      ...tagFilter,
     };
 
     if (userId != null) {
       if (viewOwner != null && viewOwner !== userId) {
         return this.garmentRepository.find(
           { owner: { id: viewOwner }, ...searchConditions },
-          { populate: ['photo'], orderBy: { id: 'DESC' } },
+          { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
         );
       }
       return this.garmentRepository.find(
         { owner: { id: userId }, ...searchConditions },
-        { populate: ['photo'], orderBy: { id: 'DESC' } },
+        { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
       );
     }
     // AUTH_ENABLED=false: only return garments that belong to no user
     return this.garmentRepository.find(
       { owner: null, ...searchConditions },
-      { populate: ['photo'], orderBy: { id: 'DESC' } },
+      { populate: ['photo', 'tags'], orderBy: { id: 'DESC' } },
     );
   }
 
@@ -100,7 +184,7 @@ export class GarmentService {
     viewOwner?: number,
   ): Promise<Garment> {
     const garment = await this.garmentRepository.findOne(id, {
-      populate: ['photo', 'outfits'],
+      populate: ['photo', 'outfits', 'tags'],
     });
     if (!garment) throw new NotFoundException('Garment not found');
     if (userId != null) {
@@ -120,7 +204,7 @@ export class GarmentService {
   async findOneByShareableId(shareableId: string): Promise<Garment> {
     const garment = await this.garmentRepository.findOne(
       { shareableId },
-      { populate: ['photo'] },
+      { populate: ['photo', 'tags'] },
     );
     if (!garment) throw new NotFoundException('Garment not found');
     return garment;
@@ -155,6 +239,12 @@ export class GarmentService {
       garment.owner = user as any;
     }
 
+    const tagNames = this.parseTagNames(dto.tags);
+    if (tagNames.length) {
+      const tags = await this.resolveTags(tagNames, userId);
+      garment.tags.set(tags);
+    }
+
     await this.garmentRepository.getEntityManager().persistAndFlush(garment);
     return garment;
   }
@@ -168,11 +258,12 @@ export class GarmentService {
       color?: string;
       size?: string;
       notes?: string;
+      tags?: string | string[];
     },
     userId?: number,
   ): Promise<Garment> {
     const source = await this.garmentRepository.findOne(sourceId, {
-      populate: ['photo'],
+      populate: ['photo', 'tags'],
     });
     if (!source) throw new NotFoundException('Garment not found');
 
@@ -209,6 +300,13 @@ export class GarmentService {
       garment.owner = user as any;
     }
 
+    const tagNames =
+      'tags' in dto ? this.parseTagNames(dto.tags) : source.tags.getItems().map((t) => t.name);
+    if (tagNames.length) {
+      const tags = await this.resolveTags(tagNames, userId);
+      garment.tags.set(tags);
+    }
+
     await this.garmentRepository.getEntityManager().persistAndFlush(garment);
     return garment;
   }
@@ -217,9 +315,13 @@ export class GarmentService {
     brands: string[];
     sizes: string[];
     categories: string[];
+    tags: string[];
   }> {
     const where = userId != null ? { owner: { id: userId } } : { owner: null };
-    const garments = await this.garmentRepository.find(where);
+    const [garments, tags] = await Promise.all([
+      this.garmentRepository.find(where),
+      this.tagRepository.find(where, { orderBy: { name: 'ASC' } }),
+    ]);
 
     const brands = [
       ...new Set(garments.map((g) => g.brand).filter(Boolean) as string[]),
@@ -240,7 +342,12 @@ export class GarmentService {
       ...new Set(garments.map((g) => g.category).filter(Boolean)),
     ].sort();
 
-    return { brands, sizes, categories };
+    return {
+      brands,
+      sizes,
+      categories,
+      tags: tags.map((tag) => tag.name),
+    };
   }
 
   async update(
@@ -307,6 +414,10 @@ export class GarmentService {
       garment.dateAquired = dto.dateAquired
         ? new Date(dto.dateAquired)
         : undefined;
+    if ('tags' in dto) {
+      const tags = await this.resolveTags(this.parseTagNames(dto.tags), userId);
+      garment.tags.set(tags);
+    }
 
     await this.garmentRepository.getEntityManager().flush();
     return garment;
@@ -380,3 +491,4 @@ export class GarmentService {
     return input.trim();
   }
 }
+
