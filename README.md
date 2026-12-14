@@ -44,12 +44,24 @@ For full details refer to the [CHANGELOG](CHANGELOG.md).
 
 ```bash
 docker run -d \
+  --name libre-closet \
+  --restart unless-stopped \
   -p 3000:3000 \
+  -e PWA_ENABLED=true \
+  -e ACCESS_TOKEN_SECRET="$(openssl rand -base64 60)" \
   -v librecloset_data:/app/data \
-  ghcr.io/lazztech/libre-closet
+  ghcr.io/inazkue/libre-closet:latest
 ```
 
 Open [http://localhost:3000](http://localhost:3000). No account required by default.
+
+The container keeps everything in `/app/data` (the SQLite database and uploaded images), so the named volume is required. Pending database migrations run automatically when the container starts.
+
+> This fork publishes its image to the GitHub Container Registry as `ghcr.io/inazkue/libre-closet`. If the package is private, log in first with a token that has `read:packages`:
+>
+> ```bash
+> echo "$GITHUB_TOKEN" | docker login ghcr.io -u <your-github-user> --password-stdin
+> ```
 
 **Want to try it without self-hosting?** A public instance is running at [https://librecloset.lazz.tech](https://librecloset.lazz.tech) - register a free account to get started. No guest login exists, but registration is instant and requires no email verification.
 

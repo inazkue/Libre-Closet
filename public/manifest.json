@@ -3,12 +3,12 @@
   "name": "Libre Closet",
   "icons": [
     {
-      "src": "/assets/lazztech_icon.webp",
+      "src": "/assets/maritxu_icon.webp",
       "sizes": "1000x1000",
       "type": "image/webp"
     },
     {
-      "src": "/assets/lazztech_icon.png",
+      "src": "/assets/maritxu_icon.png",
       "sizes": "1000x1000",
       "type": "image/png",
       "purpose": "maskable any"
