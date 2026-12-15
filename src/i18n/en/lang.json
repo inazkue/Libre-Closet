@@ -234,6 +234,8 @@
   "SUBSET_SELECTION_EMPTY": "Select at least one garment in the outfit first.",
   "SUBSET_CREATE_ERROR": "Could not create the sub-outfit. Please try again.",
   "NO_GARMENTS_IN_OUTFIT": "No garments added yet.",
+  "DRAG_GARMENT_TO_SUBSET_HINT": "Tip: drag a garment onto a sub-outfit to add it there (it stays in this outfit).",
+  "DROP_GARMENT_HERE": "Drop a garment here",
   "ADD_TO_CALENDAR": "Add to Calendar",
   "CALENDAR_ADD_OUTFIT_PROMPT": "Add outfit to Calendar?",
   "CALENDAR_OUTFIT_ADDED": "Outfit added to calendar!",

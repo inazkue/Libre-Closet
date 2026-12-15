@@ -11,6 +11,7 @@ import { PushNotificationDto } from './dto/pushNotification.dto';
 @Injectable()
 export class NotificationService {
   private logger = new Logger(NotificationService.name);
+  private pushEnabled = false;
 
   constructor(
     private configService: ConfigService,
@@ -20,11 +21,32 @@ export class NotificationService {
     private userDeviceRepository: EntityRepository<UserDevice>,
     private readonly em: EntityManager,
   ) {
-    webpush.setVapidDetails(
-      this.configService.get('SITE_URL') || '',
-      this.configService.get<string>('PUBLIC_VAPID_KEY') || '',
-      this.configService.get<string>('PRIVATE_VAPID_KEY') || '',
-    );
+    const subject = (this.configService.get<string>('SITE_URL') || '').trim();
+    const publicKey = this.configService.get<string>('PUBLIC_VAPID_KEY') || '';
+    const privateKey = this.configService.get<string>('PRIVATE_VAPID_KEY') || '';
+    const hasValidSubject =
+      subject.startsWith('https://') || subject.startsWith('mailto:');
+
+    if (!hasValidSubject) {
+      this.logger.warn(
+        `Web push disabled: SITE_URL must be an https: or mailto: URL for VAPID subject (got "${subject || '(empty)'}").`,
+      );
+      return;
+    }
+    if (!publicKey || !privateKey) {
+      this.logger.warn(
+        'Web push disabled: PUBLIC_VAPID_KEY/PRIVATE_VAPID_KEY are not configured.',
+      );
+      return;
+    }
+
+    try {
+      webpush.setVapidDetails(subject, publicKey, privateKey);
+      this.pushEnabled = true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Web push disabled: ${message}`);
+    }
   }
 
   public async addUserWebPushNotificationSubscription(
@@ -32,6 +54,10 @@ export class NotificationService {
     subscription: webpush.PushSubscription,
     userAgent: string,
   ): Promise<void> {
+    if (!this.pushEnabled) {
+      this.logger.debug('Skipping web push subscription: web push is disabled.');
+      return;
+    }
     const user = await this.userRepository.findOneOrFail(
       { id: userId },
       {
@@ -61,6 +87,10 @@ export class NotificationService {
     notification: PushNotificationDto,
     userId: any,
   ) {
+    if (!this.pushEnabled) {
+      this.logger.debug('Skipping web push notification: web push is disabled.');
+      return;
+    }
     const user = await this.userRepository.findOneOrFail(
       { id: userId },
       {

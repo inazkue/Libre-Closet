@@ -1,4 +1,4 @@
-{{>navbar}}
+﻿{{>navbar}}
 
 <main class="p-4 pt-20 pb-24 max-w-lg mx-auto">
   <div class="flex items-center gap-3 mb-6">
@@ -30,35 +30,33 @@
   <p class="text-base-content/60 text-sm mb-6 px-1">{{outfit.notes}}</p>
   {{/if}}
 
-  {{#unless isSubset}}
-  {{#if subsets.length}}
-  <h2 class="font-semibold mb-3">{{t 'lang.SUBSETS'}}</h2>
-  <div class="flex flex-wrap gap-2 mb-6">
-    {{#each subsets}}
-    <a href="/outfits/{{this.id}}" class="badge badge-outline badge-lg">{{this.name}}</a>
-    {{/each}}
-  </div>
-  {{/if}}
-  {{/unless}}
-
   {{!-- Garments grid --}}
   <h2 class="font-semibold mb-3">{{t 'lang.GARMENTS_IN_OUTFIT'}}</h2>
+  {{#unless isSubset}}
+  {{#if subsets.length}}
+  <p class="text-xs text-base-content/50 mb-3">{{t 'lang.DRAG_GARMENT_TO_SUBSET_HINT'}}</p>
+  {{/if}}
+  {{/unless}}
   {{#if garments.length}}
-  <div class="flex flex-wrap gap-3 mb-8">
+  <div class="flex flex-wrap gap-3 mb-8" id="outfit-garments">
     {{#each garments}}
     <a
       href="/wardrobe/{{this.id}}"
-      class="flex flex-col items-center gap-1 w-24"
+      class="flex flex-col items-center gap-1 w-24 outfit-garment"
+      draggable="true"
+      data-garment-id="{{this.id}}"
+      data-garment-name="{{this.name}}"
+      data-garment-photo="{{#if this.photo}}/file/nobg/{{this.photo.fileName}}{{/if}}"
     >
       {{#if this.photo}}
       <img
         src="/file/nobg/{{this.photo.fileName}}"
         alt="{{this.name}}"
-        class="size-20 rounded-box object-cover shadow-sm"
+        class="size-20 rounded-box object-cover shadow-sm pointer-events-none"
       />
       {{else}}
       <div
-        class="size-20 rounded-box bg-base-200 flex items-center justify-center"
+        class="size-20 rounded-box bg-base-200 flex items-center justify-center pointer-events-none"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -84,7 +82,47 @@
   </div>
   {{else}}
   <p class="text-base-content/40 text-sm italic mb-8">{{t 'lang.NO_GARMENTS_IN_OUTFIT'}}</p>
-  {{/if}} {{!-- Actions --}}
+  {{/if}}
+
+  {{#unless isSubset}}
+  {{#if subsets.length}}
+  <h2 class="font-semibold mb-3">{{t 'lang.SUBSETS'}}</h2>
+  <div class="flex flex-col gap-3 mb-8" id="outfit-subsets">
+    {{#each subsets}}
+    <div
+      class="card bg-base-100 shadow-sm border border-base-300 subset-dropzone"
+      data-subset-id="{{this.id}}"
+    >
+      <div class="card-body p-3">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <a href="/outfits/{{this.id}}" class="font-medium hover:underline">{{this.name}}</a>
+          <span class="text-xs text-base-content/50">{{t 'lang.SUBSET_BADGE'}}</span>
+        </div>
+        <div class="flex flex-wrap gap-2 min-h-10 items-start subset-garments" data-subset-garments="{{this.id}}">
+          {{#each this.garments}}
+          <a href="/wardrobe/{{this.id}}" class="flex flex-col items-center gap-1 w-16" data-subset-garment-id="{{this.id}}">
+            {{#if this.photo}}
+            <img src="/file/nobg/{{this.photo.fileName}}" alt="{{this.name}}" class="size-14 rounded object-cover" />
+            {{else}}
+            <div class="size-14 rounded bg-base-200 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-base-content/30">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.251 2.251 0 0 1 2.012 1.244l.256.512a2.251 2.251 0 0 0 2.013 1.244h3.218a2.251 2.251 0 0 0 2.013-1.244l.256-.512a2.251 2.251 0 0 1 2.013-1.244h3.859M12 3v8.25m0 0-3-3m3 3 3-3" />
+              </svg>
+            </div>
+            {{/if}}
+            <span class="text-[10px] text-center line-clamp-2 leading-tight">{{this.name}}</span>
+          </a>
+          {{/each}}
+        </div>
+        <p class="text-xs text-base-content/40 subset-drop-hint mt-2">{{t 'lang.DROP_GARMENT_HERE'}}</p>
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{/unless}}
+
+  {{!-- Actions --}}
   <div class="divider"></div>
   <div class="flex gap-3 justify-between items-center">
     <a href="/outfits/{{outfit.id}}/edit?returnTo=/outfits/{{outfit.id}}" class="btn btn-outline btn-sm">
@@ -151,5 +189,145 @@
     </button>
   </div>
 </main>
+
+{{#unless isSubset}}
+{{#if subsets.length}}
+<script>
+  (function () {
+    const outfitId = {{outfit.id}};
+    const garments = document.querySelectorAll('.outfit-garment[draggable="true"]');
+    const zones = Array.from(document.querySelectorAll('.subset-dropzone[data-subset-id]'));
+
+    function garmentCardHtml(g) {
+      const img = g.photo
+        ? '<img src="' + g.photo + '" alt="" class="size-14 rounded object-cover" />'
+        : '<div class="size-14 rounded bg-base-200 flex items-center justify-center"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5 text-base-content/30"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.251 2.251 0 0 1 2.012 1.244l.256.512a2.251 2.251 0 0 0 2.013 1.244h3.218a2.251 2.251 0 0 0 2.013-1.244l.256-.512a2.251 2.251 0 0 1 2.013-1.244h3.859M12 3v8.25m0 0-3-3m3 3 3-3" /></svg></div>';
+      const name = (g.name || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      return '<a href="/wardrobe/' + g.id + '" class="flex flex-col items-center gap-1 w-16" data-subset-garment-id="' + g.id + '">' + img + '<span class="text-[10px] text-center line-clamp-2 leading-tight">' + name + '</span></a>';
+    }
+
+    async function addToSubset(zone, garmentId) {
+      const subsetId = zone.getAttribute('data-subset-id');
+      if (!garmentId || !subsetId) return;
+      const list = zone.querySelector('[data-subset-garments="' + subsetId + '"]');
+      if (list && list.querySelector('[data-subset-garment-id="' + garmentId + '"]')) {
+        zone.classList.add('ring', 'ring-success');
+        setTimeout(() => zone.classList.remove('ring', 'ring-success'), 500);
+        return;
+      }
+      zone.classList.add('opacity-70');
+      try {
+        const res = await fetch('/outfits/' + outfitId + '/subsets/' + subsetId + '/garments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ garmentId: Number(garmentId) })
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || !data.ok) throw new Error('request failed');
+        if (list && !list.querySelector('[data-subset-garment-id="' + data.garment.id + '"]')) {
+          list.insertAdjacentHTML('beforeend', garmentCardHtml(data.garment));
+        }
+        zone.classList.add('ring', 'ring-success');
+        setTimeout(() => zone.classList.remove('ring', 'ring-success'), 700);
+      } catch (err) {
+        zone.classList.add('ring', 'ring-error');
+        setTimeout(() => zone.classList.remove('ring', 'ring-error'), 900);
+        console.error(err);
+      } finally {
+        zone.classList.remove('opacity-70');
+      }
+    }
+
+    function clearZoneHighlights() {
+      zones.forEach((z) => z.classList.remove('ring', 'ring-primary', 'ring-offset-2'));
+    }
+
+    // Desktop HTML5 drag/drop
+    garments.forEach((el) => {
+      el.addEventListener('dragstart', (e) => {
+        const id = el.getAttribute('data-garment-id');
+        if (!id) return;
+        e.dataTransfer.setData('text/plain', id);
+        e.dataTransfer.effectAllowed = 'copy';
+        el.classList.add('opacity-50');
+      });
+      el.addEventListener('dragend', () => {
+        el.classList.remove('opacity-50');
+        clearZoneHighlights();
+      });
+    });
+
+    zones.forEach((zone) => {
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        zone.classList.add('ring', 'ring-primary', 'ring-offset-2');
+      });
+      zone.addEventListener('dragleave', (e) => {
+        if (!zone.contains(e.relatedTarget)) {
+          zone.classList.remove('ring', 'ring-primary', 'ring-offset-2');
+        }
+      });
+      zone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        clearZoneHighlights();
+        const garmentId = e.dataTransfer.getData('text/plain');
+        await addToSubset(zone, garmentId);
+      });
+    });
+
+    // Touch fallback (mobile/PWA)
+    let touchDrag = null;
+    garments.forEach((el) => {
+      el.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const id = el.getAttribute('data-garment-id');
+        if (!id) return;
+        const t = e.touches[0];
+        touchDrag = { el, id, startX: t.clientX, startY: t.clientY, dragging: false };
+      }, { passive: true });
+
+      el.addEventListener('touchmove', (e) => {
+        if (!touchDrag || touchDrag.el !== el || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - touchDrag.startX;
+        const dy = t.clientY - touchDrag.startY;
+        if (!touchDrag.dragging) {
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+          touchDrag.dragging = true;
+          el.classList.add('opacity-50');
+        }
+        e.preventDefault();
+        const target = document.elementFromPoint(t.clientX, t.clientY);
+        clearZoneHighlights();
+        const zone = target ? target.closest('.subset-dropzone[data-subset-id]') : null;
+        if (zone) zone.classList.add('ring', 'ring-primary', 'ring-offset-2');
+      }, { passive: false });
+
+      el.addEventListener('touchend', async (e) => {
+        if (!touchDrag || touchDrag.el !== el) return;
+        const wasDragging = touchDrag.dragging;
+        const garmentId = touchDrag.id;
+        const touch = e.changedTouches && e.changedTouches[0];
+        touchDrag = null;
+        el.classList.remove('opacity-50');
+        if (!wasDragging || !touch) return;
+        const target = document.elementFromPoint(touch.clientX, touch.clientY);
+        const zone = target ? target.closest('.subset-dropzone[data-subset-id]') : null;
+        clearZoneHighlights();
+        if (zone) await addToSubset(zone, garmentId);
+      });
+
+      el.addEventListener('touchcancel', () => {
+        if (!touchDrag || touchDrag.el !== el) return;
+        touchDrag = null;
+        el.classList.remove('opacity-50');
+        clearZoneHighlights();
+      });
+    });
+  })();
+</script>
+{{/if}}
+{{/unless}}
 
 {{>dock}}

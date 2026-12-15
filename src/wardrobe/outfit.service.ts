@@ -327,6 +327,64 @@ export class OutfitService {
     );
   }
 
+  async addGarmentToSubset(
+    outfitId: number,
+    subsetId: number,
+    garmentId: number,
+    userId?: number,
+  ): Promise<{ subset: Outfit; garment: Garment; alreadyPresent: boolean }> {
+    const outfit = await this.findOne(outfitId, userId, { expectedSubset: false });
+    if (!(outfit.subsetIds ?? []).includes(subsetId)) {
+      throw new NotFoundException('Sub-outfit not found in this outfit');
+    }
+
+    const subset = await this.findOne(subsetId, userId, { expectedSubset: true });
+
+    const ownerWhere = userId != null ? { owner: { id: userId } } : { owner: null };
+    const garment = await this.garmentRepository.findOne(
+      { ...ownerWhere, id: garmentId },
+      { populate: ['photo'] },
+    );
+    if (!garment) throw new NotFoundException('Garment not found');
+
+    // Ensure the garment belongs to the parent outfit view (direct or via subset).
+    const inParentDirect = outfit.garments
+      .getItems()
+      .some((g) => g.id === garment.id);
+    let inParent = inParentDirect;
+    if (!inParent) {
+      const subsetIds = outfit.subsetIds ?? [];
+      if (subsetIds.length) {
+        const subsets = await this.outfitRepository.find(
+          { ...ownerWhere, id: { $in: subsetIds }, isSubset: true },
+          { populate: ['garments'] },
+        );
+        inParent = subsets.some((s) =>
+          s.garments.getItems().some((g) => g.id === garment.id),
+        );
+      }
+    }
+    if (!inParent) {
+      throw new BadRequestException('Garment is not part of this outfit');
+    }
+
+    const alreadyPresent = subset.garments
+      .getItems()
+      .some((g) => g.id === garment.id);
+    if (!alreadyPresent) {
+      subset.garments.add(garment);
+      const slots = [...(subset.slots ?? [])];
+      const slotExists = slots.some((s) => s.garmentId === garment.id);
+      if (!slotExists) {
+        slots.push({ category: garment.category, garmentId: garment.id });
+      }
+      subset.slots = slots;
+      await this.outfitRepository.getEntityManager().flush();
+    }
+
+    return { subset, garment, alreadyPresent };
+  }
+
   parseSlotsFromBody(
     category: string | string[] | undefined,
     garmentId: string | string[] | undefined,

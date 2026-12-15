@@ -233,6 +233,41 @@ export class OutfitController {
     };
   }
 
+  @Post(':id/subsets/:subsetId/garments')
+  async addGarmentToSubset(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('subsetId', ParseIntPipe) subsetId: number,
+    @Body() body: { garmentId?: string | number },
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const garmentId = Number(body?.garmentId);
+    if (!Number.isInteger(garmentId) || garmentId <= 0) {
+      return reply.status(400).send({ ok: false, error: 'invalid_garment' });
+    }
+
+    const result = await this.outfitService.addGarmentToSubset(
+      id,
+      subsetId,
+      garmentId,
+      this.userId(req),
+    );
+
+    const garment = result.garment;
+    const photo = (garment as any).photo?.fileName
+      ? `/file/nobg/${(garment as any).photo.fileName}`
+      : null;
+    return reply.send({
+      ok: true,
+      alreadyPresent: result.alreadyPresent,
+      garment: {
+        id: garment.id,
+        name: garment.name,
+        photo,
+      },
+    });
+  }
+
   @Post(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
