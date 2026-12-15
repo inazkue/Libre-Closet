@@ -448,7 +448,25 @@
 
                                                                         ],
                                                           "mappedType":  "json"
-                                                      }
+                                                      },
+                                       "is_subset":  {
+                                                         "name":  "is_subset",
+                                                         "type":  "integer",
+                                                         "unsigned":  false,
+                                                         "autoincrement":  false,
+                                                         "primary":  false,
+                                                         "nullable":  false,
+                                                         "unique":  false,
+                                                         "length":  null,
+                                                         "precision":  null,
+                                                         "scale":  null,
+                                                         "default":  "false",
+                                                         "comment":  null,
+                                                         "enumItems":  [
+
+                                                                       ],
+                                                         "mappedType":  "integer"
+                                                     }
                                    },
                        "name":  "outfit",
                        "indexes":  [

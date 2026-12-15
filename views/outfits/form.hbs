@@ -22,8 +22,11 @@
       </svg>
     </a>
     <h1 class="text-2xl font-bold">
-      {{#if outfit}}{{t 'lang.EDIT_OUTFIT'}}{{else}}{{t
-      'lang.BUILD_OUTFIT_TITLE'}}{{/if}}
+      {{#if isSubset}}
+        {{#if outfit}}{{t 'lang.EDIT_SUBSET'}}{{else}}{{t 'lang.NEW_SUBSET'}}{{/if}}
+      {{else}}
+        {{#if outfit}}{{t 'lang.EDIT_OUTFIT'}}{{else}}{{t 'lang.BUILD_OUTFIT_TITLE'}}{{/if}}
+      {{/if}}
     </h1>
   </div>
 
@@ -32,9 +35,12 @@
     method="POST"
     action="{{#if outfit}}/outfits/{{outfit.id}}{{else}}/outfits{{/if}}"
     class="flex flex-col gap-4"
+    id="outfit-form"
   >
     <input type="hidden" name="returnTo" value="{{returnTo}}" />
     {{#if returnToWeek}}<input type="hidden" name="returnToWeek" value="{{returnToWeek}}" />{{/if}}
+    {{#if isSubset}}<input type="hidden" name="isSubset" value="1" />{{/if}}
+
     <div class="card bg-base-100 shadow-sm mb-4">
       <div
         id="outfit-rows-list"
@@ -72,23 +78,33 @@
       </div>
     </div>
 
-    {{#if availableSubsets.length}}
+    {{#unless isSubset}}
     <div class="card bg-base-100 shadow-sm">
       <div class="card-body p-4 gap-3">
         <h2 class="font-semibold">{{t 'lang.SUBSETS'}}</h2>
         <p class="text-sm text-base-content/60">{{t 'lang.SUBSETS_HELP'}}</p>
-        <div class="flex flex-col gap-2">
+        <div class="flex flex-col gap-2" id="subset-options">
           {{#each availableSubsets}}
-          <label class="flex items-center gap-2 cursor-pointer">
+          <label class="flex items-center gap-2 cursor-pointer" id="subset-option-{{this.id}}">
             <input type="checkbox" name="subsetIds" value="{{this.id}}" class="checkbox checkbox-sm"
               {{#ifInArray this.id ../selectedSubsetIds}}checked{{/ifInArray}}>
             <span>{{this.name}}</span>
           </label>
           {{/each}}
         </div>
+
+        <div class="divider my-1"></div>
+        <p class="text-sm text-base-content/60">{{t 'lang.CREATE_SUBSET_FROM_SELECTION_HELP'}}</p>
+        <div class="flex gap-2">
+          <input type="text" id="new-subset-name" class="input input-bordered input-sm flex-1" placeholder="{{t 'lang.SUBSET_NAME_PLACEHOLDER'}}" />
+          <button type="button" class="btn btn-sm btn-outline" id="create-subset-from-selection-btn">
+            {{t 'lang.CREATE_SUBSET_FROM_SELECTION'}}
+          </button>
+        </div>
+        <p id="subset-create-error" class="text-error text-sm hidden"></p>
       </div>
     </div>
-    {{/if}}
+    {{/unless}}
 
     <div class="form-control">
       <label class="label"
@@ -99,7 +115,7 @@
         name="name"
         class="input input-bordered w-full"
         value="{{#if outfit}}{{outfit.name}}{{/if}}"
-        placeholder="e.g. Summer Date Night"
+        placeholder="{{#if isSubset}}{{t 'lang.SUBSET_NAME_PLACEHOLDER'}}{{else}}e.g. Summer Date Night{{/if}}"
       />
     </div>
 
@@ -112,11 +128,10 @@
         class="textarea textarea-bordered w-full"
         rows="2"
         placeholder="Occasion, weather, etc."
-      >
-{{#if outfit}}{{outfit.notes}}{{/if}}</textarea
-      >
+      >{{#if outfit}}{{outfit.notes}}{{/if}}</textarea>
     </div>
 
+    {{#unless isSubset}}
     <div class="form-control">
       <label class="label">
         <span class="label-text">
@@ -130,13 +145,14 @@
         {{#if scheduleDate}}value="{{scheduleDate}}"{{/if}}
       />
     </div>
+    {{/unless}}
 
     <div class="flex gap-2 mt-2">
       <button type="submit" class="btn btn-primary flex-1">
         {{t 'lang.SAVE'}}
       </button>
       {{#unless outfit}}
-      <a href="/outfits/new" class="btn btn-ghost">{{t 'lang.START_OVER'}}</a>
+      <a href="{{#if isSubset}}/outfits/new?subset=1{{else}}/outfits/new{{/if}}" class="btn btn-ghost">{{t 'lang.START_OVER'}}</a>
       {{/unless}}
       <a
         href="{{returnTo}}"
@@ -145,6 +161,60 @@
       >
     </div>
   </form>
+
+  {{#unless isSubset}}
+  <script>
+    (function () {
+      const btn = document.getElementById('create-subset-from-selection-btn');
+      if (!btn) return;
+      btn.addEventListener('click', async function () {
+        const nameInput = document.getElementById('new-subset-name');
+        const errorEl = document.getElementById('subset-create-error');
+        const options = document.getElementById('subset-options');
+        errorEl.classList.add('hidden');
+        errorEl.textContent = '';
+
+        const garmentIds = Array.from(document.querySelectorAll('#outfit-rows-list input[name="garmentId"]'))
+          .map((el) => el.value)
+          .filter((v) => v && v !== '');
+
+        if (!garmentIds.length) {
+          errorEl.textContent = {{json (t 'lang.SUBSET_SELECTION_EMPTY')}};
+          errorEl.classList.remove('hidden');
+          return;
+        }
+
+        btn.disabled = true;
+        try {
+          const body = new URLSearchParams();
+          body.set('name', nameInput.value || '');
+          garmentIds.forEach((id) => body.append('garmentIds', id));
+          const res = await fetch('/outfits/subsets/from-selection', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+            body: body.toString(),
+          });
+          if (!res.ok) throw new Error('Request failed');
+          const html = await res.text();
+          const tmp = document.createElement('div');
+          tmp.innerHTML = html.trim();
+          const node = tmp.firstElementChild;
+          if (node) {
+            const existing = document.getElementById(node.id);
+            if (existing) existing.remove();
+            options.appendChild(node);
+          }
+          nameInput.value = '';
+        } catch (e) {
+          errorEl.textContent = {{json (t 'lang.SUBSET_CREATE_ERROR')}};
+          errorEl.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    })();
+  </script>
+  {{/unless}}
 
   {{else}}
   <div

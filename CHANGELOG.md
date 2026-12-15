@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Garment tags: assign any number of custom tags per garment
 - Tag filtering with match-any (OR) and match-all (AND) modes
-- Reusable sub-outfits: nest outfits inside outfits; nested garments expand in detail, list, share, and calendar views
+- Reusable sub-outfits (2-level model): create sub-outfits as garment components and include them inside outfits; sub-outfits cannot contain other sub-outfits and are not scheduled as standalone outfits
+- Create a sub-outfit from the garments currently selected in the outfit builder
 - Migration `20261214000000` adds the `tag` and `garment_tags` tables and the `outfit.subset_ids` column
+- Migration `20261215000000` adds `outfit.is_subset` for the two-level outfit/sub-outfit model
 
 ## 0.6.0 2026-10-5
 

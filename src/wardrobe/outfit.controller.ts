@@ -41,8 +41,14 @@ export class OutfitController {
   @Render('outfits/index')
   async index(@Req() req: FastifyRequest) {
     const userId = this.userId(req);
-    const outfits = await this.outfitService.findAll(userId);
-    return { outfits: await this.outfitService.buildListItems(outfits, userId) };
+    const [outfits, subsets] = await Promise.all([
+      this.outfitService.findAll(userId),
+      this.outfitService.findAllSubsets(userId),
+    ]);
+    return {
+      outfits: await this.outfitService.buildListItems(outfits, userId),
+      subsets: await this.outfitService.buildListItems(subsets, userId),
+    };
   }
 
   @Get('new')
@@ -52,26 +58,25 @@ export class OutfitController {
     @I18n() i18n: I18nContext,
     @Query('scheduleDate') scheduleDate?: string,
     @Query('returnTo') returnTo?: string,
+    @Query('subset') subset?: string,
   ) {
     const userId = this.userId(req);
+    const isSubset = subset === '1' || subset === 'true';
     const [garments, availableSubsets] = await Promise.all([
       this.garmentService.findAll(userId),
-      this.outfitService.findAvailableSubsets(userId),
+      isSubset ? Promise.resolve([]) : this.outfitService.findAvailableSubsets(userId),
     ]);
-    const categoryRows = this.outfitService.buildCategoryRows(
-      garments,
-      [],
-      i18n,
-    );
+    const categoryRows = this.outfitService.buildCategoryRows(garments, [], i18n);
     return {
       outfit: null,
-      scheduleDate: scheduleDate || null,
+      isSubset,
+      scheduleDate: isSubset ? null : scheduleDate || null,
       returnTo: returnTo || '/outfits',
       categoryRows,
       allCategoryRows: categoryRows,
       availableSubsets: availableSubsets.map((o) => ({ id: o.id, name: o.name })),
       selectedSubsetIds: [],
-      hasBuilderContent: categoryRows.length > 0 || availableSubsets.length > 0,
+      hasBuilderContent: categoryRows.length > 0 || (!isSubset && availableSubsets.length > 0),
     };
   }
 
@@ -85,6 +90,7 @@ export class OutfitController {
       category?: string | string[];
       garmentId?: string | string[];
       subsetIds?: string | string[];
+      isSubset?: string;
       returnTo?: string;
       returnToWeek?: string;
     },
@@ -95,17 +101,21 @@ export class OutfitController {
       body.category,
       body.garmentId,
     );
+    const isSubset = body.isSubset === '1' || body.isSubset === 'true';
 
     const outfit = await this.outfitService.create(
       {
         name: body.name,
         notes: body.notes,
         slots,
-        subsetIds: this.outfitService.parseSubsetIdsFromBody(body.subsetIds),
+        isSubset,
+        subsetIds: isSubset
+          ? []
+          : this.outfitService.parseSubsetIdsFromBody(body.subsetIds),
       },
       this.userId(req),
     );
-    if (body.scheduleDate) {
+    if (!isSubset && body.scheduleDate) {
       await this.calendarService.create(
         { date: new Date(body.scheduleDate), outfitId: outfit.id },
         this.userId(req),
@@ -116,6 +126,39 @@ export class OutfitController {
       return reply.redirect(week ? `/calendar?week=${week}` : '/calendar', 302);
     }
     return reply.redirect(`/outfits/${outfit.id}`, 302);
+  }
+
+  @Post('subsets/from-selection')
+  async createSubsetFromSelection(
+    @Body()
+    body: {
+      name?: string;
+      garmentIds?: string | string[];
+    },
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const raw = Array.isArray(body.garmentIds)
+      ? body.garmentIds
+      : body.garmentIds
+        ? [body.garmentIds]
+        : [];
+    const garmentIds = raw
+      .map((v) => Number(v))
+      .filter((v) => Number.isInteger(v) && v > 0);
+    const subset = await this.outfitService.createSubsetFromGarments(
+      body.name,
+      garmentIds,
+      this.userId(req),
+    );
+    // Return a small HTML fragment (htmx-friendly) for the subset picker.
+    reply.type('text/html; charset=utf-8');
+    return reply.send(
+      `<label class="flex items-center gap-2 cursor-pointer" id="subset-option-${subset.id}">
+  <input type="checkbox" name="subsetIds" value="${subset.id}" class="checkbox checkbox-sm" checked>
+  <span>${escapeHtml(subset.name || '')}</span>
+</label>`,
+    );
   }
 
   @Get('row-fragment')
@@ -147,9 +190,9 @@ export class OutfitController {
     const outfit = await this.outfitService.findOne(id, userId);
     const [garments, subsets] = await Promise.all([
       this.outfitService.getExpandedGarments(outfit, userId),
-      this.outfitService.findSubsets(outfit, userId),
+      outfit.isSubset ? Promise.resolve([]) : this.outfitService.findSubsets(outfit, userId),
     ]);
-    return { outfit, garments, subsets };
+    return { outfit, garments, subsets, isSubset: outfit.isSubset };
   }
 
   @Get(':id/edit')
@@ -162,10 +205,12 @@ export class OutfitController {
     @Query('returnToWeek') returnToWeek?: string,
   ) {
     const userId = this.userId(req);
-    const [outfit, garments, availableSubsets] = await Promise.all([
-      this.outfitService.findOne(id, userId),
+    const outfit = await this.outfitService.findOne(id, userId);
+    const [garments, availableSubsets] = await Promise.all([
       this.garmentService.findAll(userId),
-      this.outfitService.findAvailableSubsets(userId, id),
+      outfit.isSubset
+        ? Promise.resolve([])
+        : this.outfitService.findAvailableSubsets(userId, id),
     ]);
     const selectedGarmentIds = outfit.garments.getItems().map((g) => g.id);
     const categoryRows = this.outfitService.buildCategoryRows(
@@ -176,13 +221,15 @@ export class OutfitController {
     );
     return {
       outfit,
-      returnTo: returnTo || `/outfits/${id}`,
+      isSubset: outfit.isSubset,
+      returnTo: returnTo || (outfit.isSubset ? '/outfits' : `/outfits/${id}`),
       returnToWeek: returnToWeek || null,
       categoryRows,
       allCategoryRows: this.outfitService.buildCategoryRows(garments, [], i18n),
       availableSubsets: availableSubsets.map((o) => ({ id: o.id, name: o.name })),
       selectedSubsetIds: outfit.subsetIds ?? [],
-      hasBuilderContent: categoryRows.length > 0 || availableSubsets.length > 0,
+      hasBuilderContent:
+        categoryRows.length > 0 || (!outfit.isSubset && availableSubsets.length > 0),
     };
   }
 
@@ -208,7 +255,7 @@ export class OutfitController {
       body.garmentId,
     );
 
-    await this.outfitService.update(
+    const outfit = await this.outfitService.update(
       id,
       {
         name: body.name,
@@ -218,7 +265,7 @@ export class OutfitController {
       },
       this.userId(req),
     );
-    if (body.scheduleDate) {
+    if (!outfit.isSubset && body.scheduleDate) {
       await this.calendarService.create(
         { date: new Date(body.scheduleDate), outfitId: id },
         this.userId(req),
@@ -228,7 +275,14 @@ export class OutfitController {
       const week = body.returnToWeek ?? body.scheduleDate;
       return reply.redirect(week ? `/calendar?week=${week}` : '/calendar', 302);
     }
-    return reply.redirect(`/outfits/${id}`, 302);
+    return reply.redirect(
+      body.returnTo && body.returnTo !== '/calendar'
+        ? body.returnTo
+        : outfit.isSubset
+          ? '/outfits'
+          : `/outfits/${id}`,
+      302,
+    );
   }
 
   @Delete(':id')
@@ -242,4 +296,13 @@ export class OutfitController {
     reply.header('HX-Redirect', '/outfits');
     return reply.send();
   }
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

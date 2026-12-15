@@ -135,8 +135,8 @@ export class CalendarService {
   ): Promise<OutfitCalendar> {
     const outfit = await this.outfitRepository.findOne(
       userId != null
-        ? { id: dto.outfitId, owner: { id: userId } }
-        : { id: dto.outfitId, owner: null },
+        ? { id: dto.outfitId, owner: { id: userId }, isSubset: false }
+        : { id: dto.outfitId, owner: null, isSubset: false },
     );
     if (!outfit) throw new NotFoundException('Outfit not found');
 
@@ -178,12 +178,12 @@ export class CalendarService {
   async findOutfitsForUser(userId?: number): Promise<Outfit[]> {
     if (userId != null) {
       return this.outfitRepository.find(
-        { owner: { id: userId } },
+        { owner: { id: userId }, isSubset: false },
         { populate: ['garments', 'garments.photo'] },
       );
     }
     return this.outfitRepository.find(
-      { owner: null },
+      { owner: null, isSubset: false },
       { populate: ['garments', 'garments.photo'] },
     );
   }

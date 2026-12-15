@@ -31,14 +31,32 @@ export class OutfitService {
   ) {}
 
   async findAll(userId?: number): Promise<Outfit[]> {
-    const where = userId != null ? { owner: { id: userId } } : { owner: null };
+    const where =
+      userId != null
+        ? { owner: { id: userId }, isSubset: false }
+        : { owner: null, isSubset: false };
     return this.outfitRepository.find(where, {
       populate: ['garments', 'garments.photo'],
       orderBy: { id: 'DESC' },
     });
   }
 
-  async findOne(id: number, userId?: number): Promise<Outfit> {
+  async findAllSubsets(userId?: number): Promise<Outfit[]> {
+    const where =
+      userId != null
+        ? { owner: { id: userId }, isSubset: true }
+        : { owner: null, isSubset: true };
+    return this.outfitRepository.find(where, {
+      populate: ['garments', 'garments.photo'],
+      orderBy: { name: 'ASC', id: 'DESC' },
+    });
+  }
+
+  async findOne(
+    id: number,
+    userId?: number,
+    opts?: { expectedSubset?: boolean },
+  ): Promise<Outfit> {
     const outfit = await this.outfitRepository.findOne(id, {
       populate: ['garments', 'garments.photo'],
     });
@@ -49,6 +67,12 @@ export class OutfitService {
     } else {
       // no-auth mode: only allow ownerless outfits
       if (outfit.owner != null) throw new ForbiddenException();
+    }
+    if (opts?.expectedSubset === true && !outfit.isSubset) {
+      throw new NotFoundException('Sub-outfit not found');
+    }
+    if (opts?.expectedSubset === false && outfit.isSubset) {
+      throw new NotFoundException('Outfit not found');
     }
     return outfit;
   }
@@ -89,45 +113,21 @@ export class OutfitService {
     const ids = (subsetIds ?? []).filter((id) => id !== selfId);
     if (!ids.length) return [];
     const where = userId != null ? { owner: { id: userId } } : { owner: null };
+    // Two-level model: only actual sub-outfits (isSubset=true) can be attached.
     const found = await this.outfitRepository.find({
       ...where,
       id: { $in: ids },
+      isSubset: true,
     });
     const allowed = new Set(found.map((o) => o.id));
-    const filtered = ids.filter((id) => allowed.has(id));
-    if (selfId != null) {
-      await this.assertNoSubsetCycle(selfId, filtered, userId);
-    }
-    return filtered;
-  }
-
-  private async assertNoSubsetCycle(
-    selfId: number,
-    subsetIds: number[],
-    userId?: number,
-  ): Promise<void> {
-    if (!subsetIds.length) return;
-    const where = userId != null ? { owner: { id: userId } } : { owner: null };
-    const outfits = await this.outfitRepository.find(where);
-    const byId = new Map(outfits.map((o) => [o.id, o]));
-    const visited = new Set<number>();
-    const stack = [...subsetIds];
-    while (stack.length) {
-      const current = stack.pop()!;
-      if (current === selfId) {
-        throw new BadRequestException('Outfit subset cycle detected');
-      }
-      if (visited.has(current)) continue;
-      visited.add(current);
-      const outfit = byId.get(current);
-      for (const next of outfit?.subsetIds ?? []) {
-        if (!visited.has(next)) stack.push(next);
-      }
-    }
+    return ids.filter((id) => allowed.has(id));
   }
 
   async findAvailableSubsets(userId?: number, excludeId?: number): Promise<Outfit[]> {
-    const where = userId != null ? { owner: { id: userId } } : { owner: null };
+    const where =
+      userId != null
+        ? { owner: { id: userId }, isSubset: true }
+        : { owner: null, isSubset: true };
     const outfits = await this.outfitRepository.find(where, {
       populate: ['garments', 'garments.photo'],
       orderBy: { name: 'ASC', id: 'DESC' },
@@ -140,7 +140,7 @@ export class OutfitService {
     if (!ids.length) return [];
     const where = userId != null ? { owner: { id: userId } } : { owner: null };
     const found = await this.outfitRepository.find(
-      { ...where, id: { $in: ids } },
+      { ...where, id: { $in: ids }, isSubset: true },
       { populate: ['garments', 'garments.photo'] },
     );
     const byId = new Map(found.map((o) => [o.id, o]));
@@ -216,11 +216,15 @@ export class OutfitService {
   }
 
   async create(dto: CreateOutfitDto, userId?: number): Promise<Outfit> {
+    const isSubset = dto.isSubset === true;
     const outfit = this.outfitRepository.create({
       name: dto.name,
       notes: dto.notes,
       slots: dto.slots,
-      subsetIds: await this.normalizeSubsetIds(dto.subsetIds, userId),
+      isSubset,
+      subsetIds: isSubset
+        ? []
+        : await this.normalizeSubsetIds(dto.subsetIds, userId),
     });
 
     const garmentIds =
@@ -229,7 +233,9 @@ export class OutfitService {
         .filter((id): id is number => id !== null) ?? [];
 
     if (garmentIds.length) {
+      const where = userId != null ? { owner: { id: userId } } : { owner: null };
       const garments = await this.garmentRepository.find({
+        ...where,
         id: { $in: garmentIds },
       });
       outfit.garments.set(garments);
@@ -257,15 +263,19 @@ export class OutfitService {
       slots: dto.slots ?? outfit.slots,
     });
 
-    if ('subsetIds' in dto) {
+    if (!outfit.isSubset && 'subsetIds' in dto) {
       outfit.subsetIds = await this.normalizeSubsetIds(dto.subsetIds, userId, id);
+    } else if (outfit.isSubset) {
+      outfit.subsetIds = [];
     }
 
     if (dto.slots !== undefined) {
       const garmentIds = dto.slots
         .map((s) => s.garmentId)
         .filter((id): id is number => id !== null);
+      const where = userId != null ? { owner: { id: userId } } : { owner: null };
       const garments = await this.garmentRepository.find({
+        ...where,
         id: { $in: garmentIds },
       });
       outfit.garments.set(garments);
@@ -288,6 +298,33 @@ export class OutfitService {
       other.subsetIds = ids.filter((x) => x !== id);
     }
     await this.outfitRepository.getEntityManager().removeAndFlush(outfit);
+  }
+
+  async createSubsetFromGarments(
+    name: string | undefined,
+    garmentIds: number[],
+    userId?: number,
+  ): Promise<Outfit> {
+    const uniqueIds = [
+      ...new Set(garmentIds.filter((id) => Number.isInteger(id) && id > 0)),
+    ];
+    const where =
+      userId != null ? { owner: { id: userId } } : { owner: null };
+    const garments = uniqueIds.length
+      ? await this.garmentRepository.find({ ...where, id: { $in: uniqueIds } })
+      : [];
+    const byId = new Map(garments.map((g) => [g.id, g]));
+    const ordered = uniqueIds
+      .map((id) => byId.get(id))
+      .filter((g): g is Garment => !!g);
+    const slots = ordered.map((g) => ({
+      category: g.category,
+      garmentId: g.id,
+    }));
+    return this.create(
+      { name: name?.trim() || undefined, slots, isSubset: true, subsetIds: [] },
+      userId,
+    );
   }
 
   parseSlotsFromBody(

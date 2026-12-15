@@ -5,4 +5,5 @@ export interface CreateOutfitDto {
   notes?: string;
   slots?: OutfitSlot[];
   subsetIds?: number[];
+  isSubset?: boolean;
 }

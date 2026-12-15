@@ -34,6 +34,14 @@ export class Outfit extends ShareableId {
   @Property({ type: 'json', nullable: true })
   public subsetIds?: number[];
 
+  /**
+   * Two-level model: a normal outfit (false) can contain garments and subsets;
+   * a sub-outfit (true) is a reusable component that can be included by outfits
+   * but cannot itself contain subsets or be treated as a top-level outfit.
+   */
+  @Property({ default: false })
+  public isSubset: boolean = false;
+
   @ManyToMany(() => Garment, (garment) => garment.outfits, { owner: true })
   public garments = new Collection<Garment>(this);
 
