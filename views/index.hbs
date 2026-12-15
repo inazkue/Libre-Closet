@@ -2,14 +2,12 @@
   {
     "@context": "https://schema.org",
     "@id": "{{canonicalUrl}}#organization",
-    "@type": "Organization",
-    "name": "Lazztech",
-    "url": "https://lazztech.com",
-    "logo": "https://librecloset.lazz.tech/assets/lazztech_icon.webp",
-    "description": "Creator of Libre Closet — free, open-source, self-hosted wardrobe organizer.",
+    "@type": "Person",
+    "name": "inazkue",
+    "url": "https://github.com/inazkue",
     "sameAs": [
-      "https://github.com/lazztech",
-      "https://github.com/lazztech/libre-closet"
+      "https://github.com/inazkue",
+      "https://github.com/inazkue/Libre-Closet"
     ]
   }
 </script>
@@ -105,7 +103,7 @@
           >
           {{/unless}} {{/unless}} {{/if}}
           <a
-            href="https://github.com/lazztech/libre-closet"
+            href="https://github.com/inazkue/Libre-Closet"
             target="_blank"
             rel="noopener"
             hx-boost="false"
@@ -476,7 +474,7 @@
         <pre data-prefix="$"><code>docker run -d \
   -p 3000:3000 \
   -v librecloset_data:/app/data \
-  ghcr.io/lazztech/libre-closet</code></pre>
+  ghcr.io/inazkue/libre-closet:latest</code></pre>
       </div>
       <p class="text-xs text-base-content/70 mt-4">
         {{t 'lang.SELF_HOST_NOTE'}}
@@ -489,50 +487,24 @@
     class="footer footer-center py-8 bg-base-100 text-base-content/80 text-sm pb-28"
   >
     <div class="flex flex-col items-center gap-3">
-      <div class="flex items-center gap-2">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="1.5"
-          stroke="currentColor"
-          class="size-5"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.251 2.251 0 0 1 2.012 1.244l.256.512a2.251 2.251 0 0 0 2.013 1.244h3.218a2.251 2.251 0 0 0 2.013-1.244l.256-.512a2.251 2.251 0 0 1 2.013-1.244h3.859M12 3v8.25m0 0-3-3m3 3 3-3"
-          />
-        </svg>
-        <span class="font-semibold">Libre Closet</span>
-      </div>
       <p>
-        {{t 'lang.OPEN_SOURCE_BADGE'}} &middot;
         <a
-          href="https://github.com/lazztech/libre-closet"
+          href="https://github.com/inazkue/Libre-Closet"
           target="_blank"
           rel="noopener"
           hx-boost="false"
           class="link link-hover"
-          >GitHub</a
+          >@inazkue</a
         >
       </p>
-      <p>
-        <a href="/privacy" class="link link-hover text-xs">Privacy</a>
-        &nbsp;&middot;&nbsp;
-        <a href="/terms" class="link link-hover text-xs">Terms</a>
-        &nbsp;&middot;&nbsp;
-        <a href="/about" class="link link-hover text-xs">About</a>
-      </p>
-      <p>
-        Made with ♥ by
+      <p class="text-xs">
         <a
-          href="https://lazztech.com"
+          href="https://www.gnu.org/licenses/agpl-3.0.html"
           target="_blank"
           rel="noopener"
           hx-boost="false"
           class="link link-hover"
-          >Lazztech LLC</a
+          >AGPL-3.0</a
         >
       </p>
     </div>

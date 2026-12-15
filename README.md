@@ -2,15 +2,11 @@
 
 > Your wardrobe. Your data.
 
-The easiest to deploy and host free, open-source, self-hosted wardrobe organizer! Catalog your clothes, upload photos, build outfits, and access everything from your phone as an offline-ready PWA - all on your own server.
+The easiest to deploy and host free, open-source, self-hosted wardrobe organizer. Catalog your clothes, upload photos, build outfits, and access everything from your phone as an offline-ready PWA - all on your own server.
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![Version](https://img.shields.io/github/v/tag/lazztech/libre-closet?label=Version&color=green)](https://github.com/lazztech/libre-closet/tags)
-[![GHCR Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fipitio.github.io%2Fbackage%2FLazztech%2FLibre-Closet%2Flibre-closet.json&query=downloads&label=GHCR%20pulls&logo=github&logoColor=959da5&labelColor=333a41)](https://github.com/lazztech/libre-closet/pkgs/container/libre-closet)
-[![Docker Pulls](https://img.shields.io/docker/pulls/lazztech/libre-closet?logo=docker&logoColor=959da5&labelColor=333a41&label=Docker%20Pulls)](https://hub.docker.com/r/lazztech/libre-closet)
-[![Join the Discussion](https://img.shields.io/badge/Community-Join%20the%20Discussion-2EA44F?logo=github&logoColor=white&labelColor=1F2937)](https://github.com/Lazztech/Libre-Closet/discussions)
 
-Crafted and engineered with care and intention by [Lazztech LLC](https://lazz.tech/about) ðŸ–¤
+Maintained by [inazkue](https://github.com/inazkue).
 
 ---
 
@@ -63,7 +59,7 @@ The container keeps everything in `/app/data` (the SQLite database and uploaded 
 > echo "$GITHUB_TOKEN" | docker login ghcr.io -u <your-github-user> --password-stdin
 > ```
 
-**Want to try it without self-hosting?** A public instance is running at [https://librecloset.lazz.tech](https://librecloset.lazz.tech) - register a free account to get started. No guest login exists, but registration is instant and requires no email verification.
+You can also build and run this fork locally with Docker or Node.js (see below).
 
 ---
 
@@ -101,7 +97,7 @@ Note, these screenshots are taken of the web application viewed as an installed 
 
 Libre Closet is now more performant, making more efficient use of your existing hardware!
 
-We've [refactored the server](https://github.com/Lazztech/Libre-Closet/pull/79) resulting in nearly a 2x throughput increase, almost half the latency, and the lighthouse speed score has gone from [68/100](https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1779424001828-3096.report.html) to [99/100](https://storage.googleapis.com/lighthouse-infrastructure.appspot.com/reports/1779843850519-27579.report.html).
+The server refactor improved performance significantly (nearly 2x throughput, lower latency, and a Lighthouse score improvement from 68 to 99).
 
 | Metric       | Before       | After        | Change      |
 | ------------ | ------------ | ------------ | ----------- |
@@ -302,8 +298,8 @@ For PostgreSQL, use `mikro-orm.postgres.cli-config.ts` and configure the `DATABA
 | `NODE_ENV` | Runtime mode (`development`, `production`, `test`) | `production` | `production` |
 | `PORT` | HTTP port the server listens on | `3000` | `3000` |
 | `APP_NAME` | Display name shown in the UI and navbar | `Libre Closet` (via `.env`) | `My Closet` |
-| `SITE_URL` | Public base URL (share links / Open Graph metadata) | `https://librecloset.lazz.tech` | `https://closet.example.com` |
-| `ICON_NAME` | App icon file name (from the app's public assets) | `lazztech_icon.webp` | `my-icon.webp` |
+| `SITE_URL` | Public base URL (share links / Open Graph metadata) | `http://localhost:3000` | `https://closet.example.com` |
+| `ICON_NAME` | App icon file name (from the app's public assets) | `maritxu_icon.webp` | `my-icon.webp` |
 | `DATA_PATH` | Directory for local file storage and the default SQLite DB | `./data` | `/app/data` |
 | `AUTH_ENABLED` | Enable JWT user accounts and login | `false` | `true` |
 | `DISABLE_REGISTRATION` | Disable new sign-ups when auth is enabled | `false` | `true` |
@@ -425,8 +421,4 @@ PRs and issues are welcome. This project is licensed under AGPL-3.0 - contributi
 
 [GNU AGPL-3.0](LICENSE)
 
----
 
-## Star History
-
-[![Star History Chart](https://api.star-history.com/image?repos=Lazztech/Libre-Closet&type=date&legend=top-left)](https://www.star-history.com/?repos=Lazztech%2FLibre-Closet&type=date&legend=top-left)

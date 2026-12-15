@@ -40,7 +40,8 @@ export class ViewContextService {
     const appName = this.configService.get<string>('APP_NAME');
     const appDescription =
       'Self-hosted wardrobe organizer. Catalog clothes with photos, build outfits, and install as an offline PWA. Free and open-source. No subscription, no ads.';
-    const ogImage = `${baseUrl}/assets/lazztech_icon.png`;
+    const iconName = this.configService.get<string>('ICON_NAME') ?? 'maritxu_icon.webp';
+    const ogImage = `${baseUrl}/assets/${iconName}`;
 
     const context: Record<string, any> = {
       appName,
