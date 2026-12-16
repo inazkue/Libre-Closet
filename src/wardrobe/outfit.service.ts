@@ -327,6 +327,32 @@ export class OutfitService {
     );
   }
 
+  async cloneAsSubset(
+    outfitId: number,
+    userId?: number,
+  ): Promise<Outfit> {
+    const outfit = await this.findOne(outfitId, userId, { expectedSubset: false });
+    const garments = outfit.garments.getItems();
+    const slots = (outfit.slots?.length ? outfit.slots : null)
+      ? (outfit.slots as OutfitSlot[])
+          .filter((s) => s.garmentId != null)
+          .map((s) => ({ category: s.category, garmentId: s.garmentId }))
+      : garments.map((g) => ({ category: g.category, garmentId: g.id }));
+
+    const baseName = (outfit.name || '').trim();
+    const name = baseName ? `${baseName}` : undefined;
+    return this.create(
+      {
+        name,
+        notes: outfit.notes,
+        slots,
+        isSubset: true,
+        subsetIds: [],
+      },
+      userId,
+    );
+  }
+
   async addGarmentToSubset(
     outfitId: number,
     subsetId: number,

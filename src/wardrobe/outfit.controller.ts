@@ -268,6 +268,16 @@ export class OutfitController {
     });
   }
 
+  @Post(':id/clone-as-subset')
+  async cloneAsSubset(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const subset = await this.outfitService.cloneAsSubset(id, this.userId(req));
+    return reply.redirect(`/outfits/${subset.id}`, 302);
+  }
+
   @Post(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,

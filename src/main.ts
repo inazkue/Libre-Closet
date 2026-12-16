@@ -49,6 +49,10 @@ async function bootstrap() {
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: https://static.cloudflareinsights.com; worker-src 'self' blob:; frame-ancestors 'none';",
     );
+    const contentType = String(reply.getHeader('content-type') ?? '');
+    if (contentType.startsWith('text/html') && !contentType.includes('charset')) {
+      reply.header('Content-Type', 'text/html; charset=utf-8');
+    }
     return payload;
   });
 

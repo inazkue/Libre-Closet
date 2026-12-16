@@ -227,6 +227,7 @@
   "NO_GARMENTS_IN_OUTFIT": "Todavía no hay prendas añadidas.",
   "DRAG_GARMENT_TO_SUBSET_HINT": "Consejo: arrastra una prenda a un subconjunto para añadirla allí (seguirá en este conjunto).",
   "DROP_GARMENT_HERE": "Suelta una prenda aquí",
+  "CLONE_AS_SUBSET": "Clonar como subconjunto",
   "ADD_TO_CALENDAR": "A├▒adir al Calendario",
   "CALENDAR_ADD_OUTFIT_PROMPT": "┬┐A├▒adir conjunto al Calendario?",
   "CALENDAR_OUTFIT_ADDED": "┬íConjunto a├▒adido al calendario!",
