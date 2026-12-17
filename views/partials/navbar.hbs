@@ -47,19 +47,28 @@ https://daisyui.com/components/drawer/#navbar-menu-for-desktop--sidebar-drawer-f
         </div>
       </a>
       <div class="hidden flex-none ml-auto lg:block pt-1">
-        <ul class="menu menu-horizontal">
+        <ul class="menu menu-horizontal items-center">
           <!-- Navbar menu content here -->
-          {{#if showSupporterPrompt}}
           <li>
-            <a
-              href="https://github.com/inazkue/Libre-Closet"
-              target="_blank"
-              rel="noopener"
-              _="on click call #supporter-modal.showModal() then halt"
-              >❤ {{t 'lang.SUPPORT'}}</a
-            >
+            <details>
+              <summary aria-label="Language" title="Language">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802" />
+                </svg>
+              </summary>
+              <ul class="bg-base-200 rounded-box z-50 w-40 p-2">
+                <li><button type="button" class="lang-switch" data-lang="da">Dansk</button></li>
+                <li><button type="button" class="lang-switch" data-lang="de">Deutsch</button></li>
+                <li><button type="button" class="lang-switch" data-lang="en">English</button></li>
+                <li><button type="button" class="lang-switch" data-lang="es">Español</button></li>
+                <li><button type="button" class="lang-switch" data-lang="eu">Euskara</button></li>
+                <li><button type="button" class="lang-switch" data-lang="fr">Français</button></li>
+                <li><button type="button" class="lang-switch" data-lang="it">Italiano</button></li>
+                <li><button type="button" class="lang-switch" data-lang="ru">Русский</button></li>
+              </ul>
+            </details>
           </li>
-          {{/if}} {{#if authEnabled}} {{#if user}}
+          {{#if authEnabled}} {{#if user}}
           <li><a href="/auth/logout">{{t 'lang.LOGOUT'}}</a></li>
           <li><a href="/auth/profile">{{user.email}}</a></li>
           {{else}} {{#unless signupsDisabled}}
@@ -79,17 +88,27 @@ https://daisyui.com/components/drawer/#navbar-menu-for-desktop--sidebar-drawer-f
     ></label>
     <ul class="menu bg-base-200 min-h-full w-80 p-4 pt-8">
       <!-- Sidebar content here -->
-      {{#if showSupporterPrompt}}
       <li>
-        <a
-          href="https://github.com/inazkue/Libre-Closet"
-          target="_blank"
-          rel="noopener"
-          _="on click call #supporter-modal.showModal() then halt"
-          >❤ {{t 'lang.SUPPORT'}}</a
-        >
+        <details>
+          <summary>
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802" />
+            </svg>
+            <span>{{t 'lang.LANGUAGE'}}</span>
+          </summary>
+          <ul>
+            <li><button type="button" class="lang-switch" data-lang="da">Dansk</button></li>
+            <li><button type="button" class="lang-switch" data-lang="de">Deutsch</button></li>
+            <li><button type="button" class="lang-switch" data-lang="en">English</button></li>
+            <li><button type="button" class="lang-switch" data-lang="es">Español</button></li>
+            <li><button type="button" class="lang-switch" data-lang="eu">Euskara</button></li>
+            <li><button type="button" class="lang-switch" data-lang="fr">Français</button></li>
+            <li><button type="button" class="lang-switch" data-lang="it">Italiano</button></li>
+            <li><button type="button" class="lang-switch" data-lang="ru">Русский</button></li>
+          </ul>
+        </details>
       </li>
-      {{/if}} {{#if authEnabled}} {{#if user}}
+      {{#if authEnabled}} {{#if user}}
       <li><a href="/auth/logout">{{t 'lang.LOGOUT'}}</a></li>
       <li><a href="/auth/profile">{{user.email}}</a></li>
       {{else}} {{#unless signupsDisabled}}
@@ -100,3 +119,19 @@ https://daisyui.com/components/drawer/#navbar-menu-for-desktop--sidebar-drawer-f
     </ul>
   </div>
 </div>
+<script>
+  (function () {
+    function setLangCookie(lang) {
+      document.cookie = 'lang=' + encodeURIComponent(lang) + ';path=/;max-age=31536000;SameSite=Lax';
+      var url = new URL(window.location.href);
+      url.searchParams.set('lang', lang);
+      window.location.href = url.toString();
+    }
+    document.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.lang-switch[data-lang]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      setLangCookie(btn.getAttribute('data-lang'));
+    });
+  })();
+</script>

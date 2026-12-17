@@ -12,7 +12,7 @@ import { NotificationModule } from './notification/notification.module';
 import { FileModule } from './file/file.module';
 import { EmailModule } from './email/email.module';
 import { WeatherModule } from './weather/weather.module';
-import { AcceptLanguageResolver, I18nModule } from 'nestjs-i18n';
+import { AcceptLanguageResolver, CookieResolver, I18nModule, QueryResolver } from 'nestjs-i18n';
 import { OpenGraphModule } from './open-graph/open-graph.module';
 import { WardrobeModule } from './wardrobe/wardrobe.module';
 import { WardrobeShareModule } from './wardrobe-share/wardrobe-share.module';
@@ -168,7 +168,11 @@ import { ViewContextModule } from './view-context/view-context.module';
     }),
     I18nModule.forRoot({
       fallbackLanguage: 'en',
-      resolvers: [AcceptLanguageResolver],
+      resolvers: [
+        new QueryResolver(['lang']),
+        new CookieResolver(['lang']),
+        AcceptLanguageResolver,
+      ],
       loaderOptions: {
         path: path.join(__dirname, '/i18n/'),
         watch: process.env.NODE_ENV !== 'production',
