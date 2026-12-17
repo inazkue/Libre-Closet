@@ -30,15 +30,25 @@ export class OutfitService {
     private readonly garmentService: GarmentService,
   ) {}
 
+  private sortOutfitsByName(items: Outfit[]): Outfit[] {
+    return [...items].sort((a, b) => {
+      const an = (a.name || '').trim();
+      const bn = (b.name || '').trim();
+      const byName = an.localeCompare(bn, undefined, { sensitivity: 'base' });
+      if (byName !== 0) return byName;
+      return (b.id ?? 0) - (a.id ?? 0);
+    });
+  }
+
   async findAll(userId?: number): Promise<Outfit[]> {
     const where =
       userId != null
         ? { owner: { id: userId }, isSubset: false }
         : { owner: null, isSubset: false };
-    return this.outfitRepository.find(where, {
+    const items = await this.outfitRepository.find(where, {
       populate: ['garments', 'garments.photo'],
-      orderBy: { id: 'DESC' },
     });
+    return this.sortOutfitsByName(items);
   }
 
   async findAllSubsets(userId?: number): Promise<Outfit[]> {
@@ -46,10 +56,10 @@ export class OutfitService {
       userId != null
         ? { owner: { id: userId }, isSubset: true }
         : { owner: null, isSubset: true };
-    return this.outfitRepository.find(where, {
+    const items = await this.outfitRepository.find(where, {
       populate: ['garments', 'garments.photo'],
-      orderBy: { name: 'ASC', id: 'DESC' },
     });
+    return this.sortOutfitsByName(items);
   }
 
   async findOne(
@@ -130,9 +140,8 @@ export class OutfitService {
         : { owner: null, isSubset: true };
     const outfits = await this.outfitRepository.find(where, {
       populate: ['garments', 'garments.photo'],
-      orderBy: { name: 'ASC', id: 'DESC' },
     });
-    return outfits.filter((o) => o.id !== excludeId);
+    return this.sortOutfitsByName(outfits).filter((o) => o.id !== excludeId);
   }
 
   async findSubsets(outfit: Outfit, userId?: number): Promise<Outfit[]> {
